@@ -18,6 +18,69 @@ export default function App() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState("");
 
+  const [editingDecision, setEditingDecision] = useState(null);
+
+  function handleEditDecision(decision) {
+    setEditingDecision(decision);
+    setTitle(decision.title);
+    setDescription(decision.description || "");
+    setShowModal(true);
+    setAnalysisError("");
+  }
+
+  async function handleUpdateDecision(event) {
+    event.preventDefault();
+
+    if (!editingDecision || !title.trim()) return;
+
+    setIsAnalyzing(true);
+    setAnalysisError("");
+
+    try {
+      const response = await fetch(
+        `http://localhost:3000/api/decisions/${editingDecision.id}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            title: title.trim(),
+            description: description.trim(),
+          }),
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || "Failed to update decision.");
+      }
+
+      const updatedDecision = data.decision;
+
+      setDecisions((previous) =>
+        previous.map((decision) =>
+          decision.id === updatedDecision.id ? updatedDecision : decision,
+        ),
+      );
+
+      if (activeDecision?.id === updatedDecision.id) {
+        setActiveDecision(updatedDecision);
+      }
+
+      setShowModal(false);
+      setEditingDecision(null);
+      setTitle("");
+      setDescription("");
+    } catch (error) {
+      console.error("Decision update failed:", error);
+      setAnalysisError(error.message);
+    } finally {
+      setIsAnalyzing(false);
+    }
+  }
+
   useEffect(() => {
     fetch("http://localhost:3000/api/health")
       .then((response) => {
@@ -123,6 +186,7 @@ ${newDecision.description || "No additional context provided."}`,
     setTitle("");
     setDescription("");
     setAnalysisError("");
+    setEditingDecision(null);
   }
 
   function returnToOverview() {
@@ -177,6 +241,7 @@ ${newDecision.description || "No additional context provided."}`,
             onCreate={() => setShowModal(true)}
             onSelectDecision={setActiveDecision}
             onDeleteDecision={handleDeleteDecision}
+            onEditDecision={handleEditDecision}
           />
         )}
       </main>
@@ -188,7 +253,9 @@ ${newDecision.description || "No additional context provided."}`,
           setTitle={setTitle}
           setDescription={setDescription}
           onClose={closeModal}
-          onSubmit={handleCreateDecision}
+          onSubmit={
+            editingDecision ? handleUpdateDecision : handleCreateDecision
+          }
           isAnalyzing={isAnalyzing}
           error={analysisError}
         />

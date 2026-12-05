@@ -7,6 +7,7 @@ export default function DecisionModal({
   setDescription,
   onClose,
   onSubmit,
+  isEditing,
   isAnalyzing,
   error,
 }) {
@@ -22,7 +23,9 @@ export default function DecisionModal({
         <div className="modal-header">
           <div>
             <span className="modal-kicker">NEW ENTRY</span>
-            <h2 id="new-decision-title">A decision to make.</h2>
+            <h2 id="new-decision-title">
+              {isEditing ? "Refine your decision." : "A decision to make."}
+            </h2>
           </div>
 
           <button
@@ -78,8 +81,12 @@ export default function DecisionModal({
               className="primary-button"
               disabled={isAnalyzing}
             >
-              {isAnalyzing ? "Analyzing..." : "Analyze decision"}
-              {!isAnalyzing && <span aria-hidden="true"> →</span>}
+              {isAnalyzing
+                ? "Please wait..."
+                : isEditing
+                  ? "Save changes"
+                  : "Save decision"}
+              <span aria-hidden="true">→</span>
             </button>
           </div>
         </form>

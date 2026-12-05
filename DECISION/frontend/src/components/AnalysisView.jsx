@@ -1,7 +1,54 @@
+
+import { useEffect, useState } from "react";
 import "./AnalysisView.css";
 
 export default function AnalysisView({ decision, onBack }) {
   const { analysis } = decision;
+
+  const [challenge, setChallenge] = useState(null);
+  const [isChallenging, setIsChallenging] = useState(false);
+  const [challengeError, setChallengeError] = useState("");
+
+  useEffect(() => {
+    setChallenge(null);
+    setChallengeError("");
+    setIsChallenging(false);
+  }, [decision.id]);
+
+  async function handleChallenge() {
+    setIsChallenging(true);
+    setChallengeError("");
+
+    try {
+      const response = await fetch(
+        "http://localhost:3000/api/gemini/challenge",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            title: decision.title,
+            description: decision.description,
+            analysis,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || "Failed to challenge decision.");
+      }
+
+      setChallenge(data.challenge);
+    } catch (error) {
+      console.error("Challenge failed:", error);
+      setChallengeError(error.message);
+    } finally {
+      setIsChallenging(false);
+    }
+  }
 
   return (
     <div className="analysis-page">
@@ -83,6 +130,99 @@ export default function AnalysisView({ decision, onBack }) {
         <span className="section-kicker">YOUR NEXT MOVE</span>
         <h2>One practical next step</h2>
         <p>{analysis.nextStep}</p>
+      </section>
+
+      <section className="challenge-section">
+        <span className="section-kicker">CHALLENGE YOUR THINKING</span>
+        <h2>What if you're missing something?</h2>
+        <p>
+          Let DECISION challenge your assumptions, uncover blind spots
+          and explore arguments against your current direction.
+        </p>
+
+        {!challenge && (
+          <button
+            className="challenge-button"
+            onClick={handleChallenge}
+            disabled={isChallenging}
+          >
+            {isChallenging ? "Challenging your decision..." : "Challenge My Decision →"}
+          </button>
+        )}
+
+        {challengeError && (
+          <p className="challenge-error">{challengeError}</p>
+        )}
+
+        {isChallenging && (
+          <p className="challenge-loading">
+            Examining your assumptions and looking for blind spots...
+          </p>
+        )}
+
+        {challenge && (
+          <div className="challenge-results">
+            <div className="challenge-card">
+              <span className="section-kicker">CORE ASSUMPTION</span>
+              <h3>What you're assuming</h3>
+              <p>{challenge.coreAssumption}</p>
+            </div>
+
+            <div className="challenge-card">
+              <span className="section-kicker">BLIND SPOTS</span>
+              <h3>What you might be missing</h3>
+              <ul>
+                {challenge.blindSpots.map((item, index) => (
+                  <li key={index}>{item}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="challenge-card">
+              <span className="section-kicker">COUNTERARGUMENTS</span>
+              <h3>The other side of the story</h3>
+              <ul>
+                {challenge.counterArguments.map((item, index) => (
+                  <li key={index}>{item}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="challenge-card">
+              <span className="section-kicker">OVERLOOKED RISKS</span>
+              <h3>What could go wrong</h3>
+              <ul>
+                {challenge.overlookedRisks.map((item, index) => (
+                  <li key={index}>{item}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="challenge-card">
+              <span className="section-kicker">ALTERNATIVE PERSPECTIVE</span>
+              <h3>Look at it differently</h3>
+              <p>{challenge.alternativePerspective}</p>
+            </div>
+
+            <div className="challenge-card">
+              <span className="section-kicker">CHALLENGING QUESTIONS</span>
+              <h3>Questions worth asking</h3>
+              <ul>
+                {challenge.challengingQuestions.map((item, index) => (
+                  <li key={index}>{item}</li>
+                ))}
+              </ul>
+            </div>
+
+            <button
+              className="challenge-button"
+              onClick={handleChallenge}
+              disabled={isChallenging}
+            >
+              Challenge Again ↻
+            </button>
+          </div>
+        )}
       </section>
 
       <p className="analysis-disclaimer">

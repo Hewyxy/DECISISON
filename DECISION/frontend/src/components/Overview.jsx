@@ -5,6 +5,7 @@ export default function Overview({
   onCreate,
   onSelectDecision,
   onDeleteDecision,
+  onEditDecision,
 }) {
   const countLabel =
     decisions.length === 1
@@ -136,6 +137,16 @@ export default function Overview({
                     aria-label={`Delete ${decision.title}`}
                   >
                     Delete
+                  </button>
+                  <button
+                    className="edit-button"
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onEditDecision(decision);
+                    }}
+                  >
+                    Edit
                   </button>
                 </div>
               </article>

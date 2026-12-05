@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { generateText } from "../services/gemini.service.js";
 import { analyzeDecision } from "../services/decision-analyzer.service.js";
+import { challengeDecision } from "../services/decision-challenge.service.js";
 
 const router = Router();
 
@@ -76,6 +77,37 @@ router.get("/ping-ai", async (_request, response) => {
     response.status(500).json({
       success: false,
       error: error.message
+    });
+  }
+});
+
+router.post("/challenge", async (req, res) => {
+  try {
+    const { title, description, analysis } = req.body;
+
+    if (!title || !analysis) {
+      return res.status(400).json({
+        success: false,
+        error: "Decision title and analysis are required.",
+      });
+    }
+
+    const challenge = await challengeDecision({
+      title,
+      description,
+      analysis,
+    });
+
+    res.json({
+      success: true,
+      challenge,
+    });
+  } catch (error) {
+    console.error("Decision challenge failed:", error);
+
+    res.status(500).json({
+      success: false,
+      error: "Failed to challenge decision.",
     });
   }
 });
