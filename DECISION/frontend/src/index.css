@@ -1,1 +1,54 @@
-:root{--bg:#141514;--surface-sidebar:#191a18;--sheet:#1c1e1b;--text-primary:#e9e7e1;--text-secondary:#a5a49c;--muted:#777971;--line:#2c2e2a;--accent:#d1b17d;--serif:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;--sans:"Segoe UI",system-ui,sans-serif;color-scheme:dark;font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}*{margin:0;padding:0;box-sizing:border-box}body{min-width:320px;min-height:100vh;font-family:var(--sans);font-size:16px;line-height:1.5;background:var(--bg);color:var(--text-primary)}button,input,textarea{font-family:inherit;font-size:inherit}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:3px}::selection{background:#6d5b3d;color:white}
+/* Design tokens */
+:root {
+  --bg: #141514;
+  --surface-sidebar: #191a18;
+  --sheet: #1c1e1b;
+  --text-primary: #e9e7e1;
+  --text-secondary: #a5a49c;
+  --muted: #777971;
+  --line: #2c2e2a;
+  --accent: #d1b17d;
+  --serif: "Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --sans: "Segoe UI",system-ui,sans-serif;
+  color-scheme: dark;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Reset */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* Page base */
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--text-primary);
+}
+
+/* Control type */
+button,input,textarea {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+/* Keyboard focus */
+button:focus-visible,input:focus-visible,textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Text selection */
+::selection {
+  background: #6d5b3d;
+  color: white;
+}

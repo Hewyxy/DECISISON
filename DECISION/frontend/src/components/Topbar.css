@@ -1,1 +1,77 @@
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:66px;padding:0 clamp(22px,5vw,64px);border-bottom:1px solid var(--line);background:rgba(20,21,20,.76)}.breadcrumb{color:var(--text-primary);font-size:12px;font-weight:500}.breadcrumb span{color:var(--muted)}.breadcrumb b{margin:0 10px;color:#555750;font-weight:400}.connection-status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:11px}.connection-status.connected{color:#9bb99e}.connection-status.disconnected{color:#d9988d}.status-dot{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor}.connection-status.checking .status-dot{animation:pulse 1.4s ease-in-out infinite}@keyframes pulse{50%{opacity:.35}}@media(max-width:640px){.topbar{align-items:flex-start;flex-direction:column;justify-content:center;min-height:74px;gap:4px;padding-inline:20px}}
+/* Top bar layout */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 66px;
+  padding: 0 clamp(22px,5vw,64px);
+  border-bottom: 1px solid var(--line);
+  background: rgba(20,21,20,.76);
+}
+
+/* Breadcrumb */
+.breadcrumb {
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.breadcrumb span {
+  color: var(--muted);
+}
+
+.breadcrumb b {
+  margin: 0 10px;
+  color: #555750;
+  font-weight: 400;
+}
+
+/* Connection status */
+.connection-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.connection-status.connected {
+  color: #9bb99e;
+}
+
+.connection-status.disconnected {
+  color: #d9988d;
+}
+
+/* Status dot */
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 10px currentColor;
+}
+
+.connection-status.checking .status-dot {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+/* Pulse */
+@keyframes pulse {
+  50% {
+    opacity: .35;
+  }
+}
+
+/* Narrow screen */
+@media (max-width: 640px) {
+  .topbar {
+    align-items: flex-start;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 74px;
+    gap: 4px;
+    padding-inline: 20px;
+  }
+}

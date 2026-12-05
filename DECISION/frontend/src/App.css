@@ -1,1 +1,15 @@
-.app{min-height:100vh;display:flex;background:var(--bg);color:var(--text-primary)}.main-content{flex:1;min-width:0;min-height:100vh;background:radial-gradient(ellipse at 85% 4%,rgba(185,151,98,.045),transparent 34%),var(--bg)}
+/* App shell layout */
+.app {
+  min-height: 100vh;
+  display: flex;
+  background: var(--bg);
+  color: var(--text-primary);
+}
+
+/* Main column */
+.main-content {
+  flex: 1;
+  min-width: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 85% 4%,rgba(185,151,98,.045),transparent 34%),var(--bg);
+}
