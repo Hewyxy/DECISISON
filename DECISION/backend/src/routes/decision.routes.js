@@ -273,4 +273,59 @@ router.put("/:id/simulator", async (request, response) => {
   }
 });
 
+// PUT /api/decisions/:id/status
+// Update decision status
+router.put("/:id/status", async (request, response) => {
+  try {
+    const { status } = request.body;
+
+    const allowedStatuses = ["in_progress", "completed"];
+
+    if (!allowedStatuses.includes(status)) {
+      return response.status(400).json({
+        success: false,
+        error: "Invalid decision status",
+      });
+    }
+
+    const result = await pool.query(
+      `
+        UPDATE decisions
+        SET status = $1
+        WHERE id = $2
+        RETURNING
+          id,
+          title,
+          description,
+          clarification,
+          challenge,
+          simulator,
+          analysis,
+          status,
+          created_at AS "createdAt"
+      `,
+      [status, request.params.id],
+    );
+
+    if (result.rowCount === 0) {
+      return response.status(404).json({
+        success: false,
+        error: "Decision not found",
+      });
+    }
+
+    response.json({
+      success: true,
+      decision: result.rows[0],
+    });
+  } catch (error) {
+    console.error("Failed to update decision status:", error);
+
+    response.status(500).json({
+      success: false,
+      error: "Failed to update decision status",
+    });
+  }
+});
+
 export default router;

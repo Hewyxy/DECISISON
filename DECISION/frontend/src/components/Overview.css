@@ -446,3 +446,11 @@
 .delete-button:hover {
   color: #ef4444;
 }
+
+.completed-badge {
+  color: #86a987;
+}
+
+.completed-badge .stat-dot {
+  background: #86a987;
+}

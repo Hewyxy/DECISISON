@@ -29,6 +29,9 @@ export default function App() {
 
   const [activePage, setActivePage] = useState("overview");
 
+  const [decisionSearch, setDecisionSearch] = useState("");
+  const [decisionFilter, setDecisionFilter] = useState("all");
+
   // Open the form for creating a new decision
   function openCreateModal() {
     setEditingDecision(null);
@@ -352,6 +355,31 @@ Do not invent answers or make assumptions about missing details.`;
       alert(error.message);
     }
   }
+  const filteredDecisions = decisions.filter((decision) => {
+    const search = decisionSearch.toLowerCase();
+
+    const matchesSearch =
+      decision.title.toLowerCase().includes(search) ||
+      (decision.description || "").toLowerCase().includes(search);
+
+    const matchesFilter =
+      decisionFilter === "all" ||
+      (decisionFilter === "completed"
+        ? decision.status === "completed"
+        : decision.status !== "completed");
+
+    return matchesSearch && matchesFilter;
+  });
+
+  function handleDecisionUpdate(updatedDecision) {
+    setDecisions((previous) =>
+      previous.map((item) =>
+        item.id === updatedDecision.id ? updatedDecision : item,
+      ),
+    );
+
+    setActiveDecision(updatedDecision);
+  }
 
   return (
     <div className="app">
@@ -367,7 +395,7 @@ Do not invent answers or make assumptions about missing details.`;
         <Topbar status={serverStatus} />
 
         {activeDecision ? (
-          <AnalysisView decision={activeDecision} onBack={returnToOverview} />
+          <AnalysisView decision={activeDecision} onBack={returnToOverview} onDecisionUpdate={handleDecisionUpdate} />
         ) : activePage === "overview" ? (
           <Overview
             decisions={decisions}
@@ -382,16 +410,46 @@ Do not invent answers or make assumptions about missing details.`;
             <h1>My decisions.</h1>
             <p>Every decision you've analyzed and saved.</p>
 
+            <div className="decisions-toolbar">
+              <div className="decisions-search">
+                <span aria-hidden="true">⌕</span>
+                <input
+                  type="search"
+                  placeholder="Search your decisions..."
+                  value={decisionSearch}
+                  onChange={(event) => setDecisionSearch(event.target.value)}
+                />
+              </div>
+
+              <select
+                value={decisionFilter}
+                onChange={(event) => setDecisionFilter(event.target.value)}
+                aria-label="Filter decisions"
+              >
+                <option value="all">All decisions</option>
+                <option value="in_progress">In progress</option>
+                <option value="completed">Completed</option>
+              </select>
+            </div>
+
             <div className="decisions-list">
-              {decisions.length === 0 ? (
-                <p>No decisions yet. Create your first one from Overview.</p>
+              {filteredDecisions.length === 0 ? (
+                <p>
+                  {decisions.length === 0
+                    ? "No decisions yet. Create your first one from Overview."
+                    : "No decisions match your search."}
+                </p>
               ) : (
-                decisions.map((decision) => (
+                filteredDecisions.map((decision) => (
                   <article className="decision-list-item" key={decision.id}>
                     <div>
                       <h3>{decision.title}</h3>
                       <p>{decision.description || "No additional context."}</p>
-                      <span>{decision.status || "In progress"}</span>
+                      <span>
+                        {decision.status === "completed"
+                          ? "Completed"
+                          : "In progress"}
+                      </span>
                     </div>
 
                     <div className="decision-list-actions">

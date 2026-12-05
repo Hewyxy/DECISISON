@@ -2,8 +2,12 @@ import { useEffect, useState } from "react";
 import "./AnalysisView.css";
 import Simulator from "./Simulator.jsx";
 
-export default function AnalysisView({ decision, onBack }) {
+export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
   const { analysis } = decision;
+
+  const [status, setStatus] = useState(decision.status || "in_progress");
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [statusError, setStatusError] = useState("");
 
   const [challenge, setChallenge] = useState(null);
   const [isChallenging, setIsChallenging] = useState(false);
@@ -15,7 +19,9 @@ export default function AnalysisView({ decision, onBack }) {
     setChallenge(decision.challenge || null);
     setChallengeError("");
     setIsChallenging(false);
-  }, [decision.id, decision.challenge]);
+    setStatus(decision.status || "in_progress");
+    setStatusError("");
+  }, [decision.id, decision.challenge, decision.status]);
 
   async function handleChallenge() {
     setIsChallenging(true);
@@ -71,6 +77,40 @@ export default function AnalysisView({ decision, onBack }) {
     }
   }
 
+  async function handleStatusChange() {
+    const newStatus = status === "completed" ? "in_progress" : "completed";
+
+    setIsUpdatingStatus(true);
+    setStatusError("");
+
+    try {
+      const response = await fetch(
+        `http://localhost:3000/api/decisions/${decision.id}/status`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ status: newStatus }),
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || "Failed to update decision status.");
+      }
+
+      setStatus(data.decision.status);
+      onDecisionUpdate?.(data.decision);
+    } catch (error) {
+      console.error("Status update failed:", error);
+      setStatusError(error.message);
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  }
+
   return (
     <div className="analysis-page">
       <button className="analysis-back-button" onClick={onBack}>
@@ -83,6 +123,38 @@ export default function AnalysisView({ decision, onBack }) {
         <p>{decision.description || "No additional context provided."}</p>
       </header>
 
+      <section className="decision-status-section">
+        <div className="decision-status-info">
+          <span className="section-kicker">DECISION STATUS</span>
+
+          <span className={`decision-status-badge ${status}`}>
+            <span className="status-dot" />
+            {status === "completed" ? "Completed" : "In progress"}
+          </span>
+
+          <p>
+            {status === "completed"
+              ? "This decision has been marked as completed."
+              : "You are still working through this decision."}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          className={`decision-status-button ${status === "completed" ? "reopen" : ""}`}
+          onClick={handleStatusChange}
+          disabled={isUpdatingStatus}
+        >
+          {isUpdatingStatus
+            ? "Updating..."
+            : status === "completed"
+              ? "↻ Reopen decision"
+              : "✓ Complete decision"}
+        </button>
+
+        {statusError && <p className="status-error">{statusError}</p>}
+      </section>
+      
       {/* Original context and clarification answers */}
       <section className="context-section">
         <span className="section-kicker">BEHIND THE DECISION</span>
@@ -93,10 +165,7 @@ export default function AnalysisView({ decision, onBack }) {
 
         <div className="context-original">
           <span className="context-label">ORIGINAL DESCRIPTION</span>
-          <p>
-            {decision.description ||
-              "No additional context was provided."}
-          </p>
+          <p>{decision.description || "No additional context was provided."}</p>
         </div>
 
         {clarification?.questions?.length > 0 ? (
@@ -111,15 +180,11 @@ export default function AnalysisView({ decision, onBack }) {
 
                 <h4>{item.question}</h4>
 
-                {item.reason && (
-                  <p className="context-reason">{item.reason}</p>
-                )}
+                {item.reason && <p className="context-reason">{item.reason}</p>}
 
                 <div className="context-answer">
                   <span>YOUR ANSWER</span>
-                  <p>
-                    {item.answer?.trim() || "Not answered"}
-                  </p>
+                  <p>{item.answer?.trim() || "Not answered"}</p>
                 </div>
               </article>
             ))}
@@ -221,9 +286,7 @@ export default function AnalysisView({ decision, onBack }) {
           </button>
         )}
 
-        {challengeError && (
-          <p className="challenge-error">{challengeError}</p>
-        )}
+        {challengeError && <p className="challenge-error">{challengeError}</p>}
 
         {isChallenging && (
           <p className="challenge-loading">

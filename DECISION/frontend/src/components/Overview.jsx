@@ -11,7 +11,11 @@ export default function Overview({
     decisions.length === 1
       ? "decision in your workspace"
       : "decisions in your workspace";
+  const completedCount = decisions.filter(
+    (decision) => decision.status === "completed",
+  ).length;
 
+  const inProgressCount = decisions.length - completedCount;
   return (
     <div className="dashboard">
       <section className="welcome-section">
@@ -53,7 +57,7 @@ export default function Overview({
               <i className="stat-dot open-dot" />
               In progress
             </span>
-            <strong>{decisions.length}</strong>
+            <strong>{inProgressCount}</strong>
           </div>
 
           <div className="stat-item">
@@ -61,7 +65,7 @@ export default function Overview({
               <i className="stat-dot settled-dot" />
               Completed
             </span>
-            <strong>0</strong>
+            <strong>{completedCount}</strong>
           </div>
         </div>
       </section>
@@ -120,9 +124,21 @@ export default function Overview({
                 </div>
 
                 <div className="decision-card-meta">
-                  <span className="open-badge">
-                    <i className="stat-dot open-dot" />
-                    In progress
+                  <span
+                    className={`open-badge ${
+                      decision.status === "completed" ? "completed-badge" : ""
+                    }`}
+                  >
+                    <i
+                      className={`stat-dot ${
+                        decision.status === "completed"
+                          ? "settled-dot"
+                          : "open-dot"
+                      }`}
+                    />
+                    {decision.status === "completed"
+                      ? "Completed"
+                      : "In progress"}
                   </span>
                   <time>
                     {new Date(decision.createdAt).toLocaleDateString()}
