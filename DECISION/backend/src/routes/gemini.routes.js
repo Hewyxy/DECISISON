@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { generateText } from "../services/gemini.service.js";
+import { analyzeDecision } from "../services/decision-analyzer.service.js";
 
 const router = Router();
 
@@ -30,4 +31,34 @@ router.post("/test", async (request, response) => {
   }
 });
 
+router.post("/analyze", async (request, response) => {
+  try {
+    const { description } = request.body;
+
+    if (!description || typeof description !== "string") {
+      return response.status(400).json({
+        error: "Decision description is required"
+      });
+    }
+
+    console.log("Analyzing decision...");
+
+    const analysis = await analyzeDecision(description);
+
+    console.log("Decision analysis completed!");
+
+    response.json({
+      success: true,
+      analysis
+    });
+
+  } catch (error) {
+    console.error("Decision analysis error:", error);
+
+    response.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
 export default router;
