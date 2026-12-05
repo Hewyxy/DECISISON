@@ -37,17 +37,18 @@ The GitHub repository is named **DECISISON**. Run the app from the `DECISION/` d
 - **New decision.** “New decision” opens a dialog titled “A decision to make.” The title is required; a whitespace-only title is ignored. Notes are optional. Submit is “Save decision”, or “Please wait...” while the request runs.
 - **Clarification before analysis.** Submit `POST`s `/api/gemini/clarify` with the title and notes. The overlay heading is “Understanding your situation...” and the body is “DECISION is processing your information. This may take a moment.” If no message is set, the heading is “Working on your decision...”. On success the first dialog closes and “Let's understand your situation.” opens, using the model’s introduction. Each question shows its reason and an optional answer. “Back” returns to the first dialog. “Analyze my decision” (or “Analyzing...” while it runs) `POST`s `/api/gemini/analyze` with the title, the initial notes, and each question plus its answer, or “Not provided — this information is unknown.” The prompt tells the model not to invent answers. The page then `POST`s `/api/decisions` with the analysis and that clarification object. The overlay heading for that step is “Analyzing your decision...”. Errors stay in the open dialog. Success closes the dialogs and opens the analysis page. The client rejects a clarification payload whose `questions` field is not an array.
 - **Edit.** Each card has Edit. It opens the same dialog, titled “Refine your decision.”, with the title and notes filled in, and `PUT`s `/api/decisions/:id`. The button reads “Save changes”. That call does not run Gemini again. The overlay heading is “Saving your changes...”. A whitespace-only title is ignored. Success updates the list and the open analysis when it is the same decision.
-- **Analysis page.** Shows the title, notes, summary, factors, risks, missing information, questions, and one next step, plus “The final choice is yours.” “Back to overview” returns to the list. Empty arrays render “No factors identified.”, “No risks identified.”, “No missing information identified.”, or “No additional questions.”
+- **Analysis page.** Tabs are Summary (the default), Recommendation, Challenge, and Simulator. Summary shows the title, notes, summary, factors, risks, missing information, questions, and one next step, plus “The final choice is yours.” “Back to overview” returns to the list. Empty arrays render “No factors identified.”, “No risks identified.”, “No missing information identified.”, or “No additional questions.”
 - **Saved list.** On load the page `GET`s `/api/decisions`. Cards are newest first. A card shows the title, notes (or “No notes added”), the label “In progress”, the date from `createdAt`, and Delete. Clicking a card opens its analysis. A failed load is logged in the console and the list stays empty.
 - **Delete.** Delete asks `window.confirm`. On confirm the page `DELETE`s `/api/decisions/:id`, removes the card, and leaves the analysis page if that decision was open. A failed delete calls `alert` with the error message.
 - **Counts.** “All decisions” is the length of the list. “Completed” counts rows whose `status` is `completed`. “In progress” is the rest, including a missing status. Each card says “Completed” or “In progress” from that same check.
 - **Complete or reopen.** On the analysis page, “✓ Complete decision” `PUT`s `/api/decisions/:id/status` with `completed`. “↻ Reopen decision” sends `in_progress`. While the request runs the button says “Updating...”. The badge and the line “This decision has been marked as completed.” or “You are still working through this decision.” follow the saved status. A failure is shown under the button. The list is updated in memory from the returned row.
 - **My decisions.** The page title is “My decisions.” Search matches the title or notes, case-insensitively. The filter is All decisions, In progress, or Completed. In progress means any status other than `completed`. Each row has Open, Edit, and Delete. Empty workspace: “No decisions yet. Create your first one from Overview.” No matches: “No decisions match your search.”
-- **AI recommendation.** On the analysis page, “Generate Recommendation →” `POST`s `/api/gemini/recommend` with the title, notes, analysis, and clarification, then `PUT`s `/api/decisions/:id/recommendation`. The page shows the recommended option, rationale, confidence and why, counterarguments (“Why this might be wrong”), what could change the result (“What might change our mind”), and missing information (“What we still need to know”). Empty lists read “No counterarguments identified.”, “No additional factors identified.”, and “No major missing information identified.” While it runs, the first button says “Evaluating your decision...” and the page says “Evaluating your options, trade-offs and available information...”. “Regenerate Recommendation ↻” repeats the calls and says “Generating...” while it runs. The saved object reloads from `decision.recommendation`, and the in-memory list is updated from the returned row.
+- **AI recommendation.** On the Recommendation tab, “Generate Recommendation →” `POST`s `/api/gemini/recommend` with the title, notes, analysis, and clarification, then `PUT`s `/api/decisions/:id/recommendation`. The page shows the recommended option, rationale, confidence and why, counterarguments (“Why this might be wrong”), what could change the result (“What might change our mind”), and missing information (“What we still need to know”). Empty lists read “No counterarguments identified.”, “No additional factors identified.”, and “No major missing information identified.” While it runs, the first button says “Evaluating your decision...” and the page says “Evaluating your options, trade-offs and available information...”. “Regenerate Recommendation ↻” repeats the calls and says “Generating...” while it runs. The saved object reloads from `decision.recommendation`, and the in-memory list is updated from the returned row.
 - **Insights.** The page title is “Insights.” It shows total decisions, completed, in progress, and AI recommendations (rows where `recommendation` is present). Completion rate is `Math.round(completed / total * 100)`, or 0 when the list is empty, with the line “N of M decisions completed.” Common factors and recurring risks are the top 5 strings from each decision’s `analysis.factors` and `analysis.risks`, trimmed, grouped case-insensitively, and sorted by count. Empty states: “No factors available yet. Analyze a decision to see patterns.” and “No risks available yet. Analyze a decision to see patterns.” The footer says insights describe recurring patterns, not decision quality.
-- **Saved context.** The analysis page includes “Your Context”: the original notes, or “No additional context was provided.”, and each stored clarification question, reason, and answer. A blank answer reads “Not answered”. If no questions were stored: “No clarification questions were recorded for this decision.”
-- **Challenge.** On the analysis page, “Challenge My Decision →” `POST`s `/api/gemini/challenge`, then `PUT`s `/api/decisions/:id/challenge`. The page shows the core assumption, blind spots, counterarguments, overlooked risks, an alternative perspective, and challenging questions. While it runs, the button reads “Challenging your decision...” and the page says “Examining your assumptions and looking for blind spots...”. Errors appear under the button. A saved challenge hides the first button and shows “Challenge Again ↻”, which runs the same two calls. Opening a decision uses `decision.challenge` from the loaded row. The in-memory list is not updated until the next load.
-- **What If Simulator.** The analysis page renders `Simulator`. “Add a factor” takes a name, a baseline of 0 or more, a unit (the field starts as `$`), “Better when” Lower or Higher (default Lower), and importance 1–5 (default 3). The simulated value starts equal to the baseline. “Reset scenario” puts every simulated value back to its baseline. “Save Scenario →” `PUT`s `/api/decisions/:id/simulator` with `{ variables }` and then shows “Scenario saved successfully.” The score and interpretation come from `calculateSimulation`. A zero baseline shows “Impact cannot be calculated from a zero baseline.” The disclaimer says this is a weighted comparison of percentage changes, not a prediction. An empty list shows “No factors added yet”. A saved scenario reloads from `decision.simulator.variables`. The in-memory list is not updated until the next load.
+- **Saved context.** On the Summary tab, “View original context and answers” opens “Your Context”: the original notes, or “No additional context was provided.”, and each stored clarification question, reason, and answer. A blank answer reads “Not answered”. If no questions were stored: “No clarification questions were recorded for this decision.”
+- **Voice.** Opening a decision with an analysis summary speaks that summary once. The script starts “Alright, I've finished analyzing your decision.” The `<audio>` element is hidden (`display: none`) and has no controls. A new request pauses the current clip. When the MP3 is ready the page calls `play()`. If the browser blocks that, it logs “Browser blocked automatic audio playback:”. On the Recommendation tab, “Generate voice” speaks the current recommendation, starting “Alright, let's take a look at your decision.”, and reads “Generating voice...” while the request runs. With no recommendation, that click does nothing. Either request `POST`s `/api/elevenlabs/speak`.
+- **Challenge.** On the Challenge tab, “Challenge My Decision →” `POST`s `/api/gemini/challenge`, then `PUT`s `/api/decisions/:id/challenge`. The page shows the core assumption, blind spots, counterarguments, overlooked risks, an alternative perspective, and challenging questions. While it runs, the button reads “Challenging your decision...” and the page says “Examining your assumptions and looking for blind spots...”. Errors appear under the button. A saved challenge hides the first button and shows “Challenge Again ↻”, which runs the same two calls. Opening a decision uses `decision.challenge` from the loaded row. The in-memory list is not updated until the next load.
+- **What If Simulator.** The Simulator tab renders `Simulator`. “Add a factor” takes a name, a baseline of 0 or more, a unit (the field starts as `$`), “Better when” Lower or Higher (default Lower), and importance 1–5 (default 3). The simulated value starts equal to the baseline. “Reset scenario” puts every simulated value back to its baseline. “Save Scenario →” `PUT`s `/api/decisions/:id/simulator` with `{ variables }` and then shows “Scenario saved successfully.” The score and interpretation come from `calculateSimulation`. A zero baseline shows “Impact cannot be calculated from a zero baseline.” The disclaimer says this is a weighted comparison of percentage changes, not a prediction. An empty list shows “No factors added yet”. A saved scenario reloads from `decision.simulator.variables`. The in-memory list is not updated until the next load.
 - **API status.** On load the page requests `http://localhost:3000/api/health` and the top bar shows “Connecting to local API”, “Local API connected”, or “Local API unavailable”.
 
 The footer still says “Private by design · Stored in this browser”. Decisions are loaded from and written to Postgres. The page does not use `localStorage` or `sessionStorage`.
@@ -78,6 +79,7 @@ Lockfile pins include React 19.3.1, Vite 8.4.1, `@vitejs/plugin-react` 6.3.1, Ox
 - npm.
 - `DATABASE_URL` for a Postgres database. The process exits if the variable is missing or `SELECT NOW()` fails, so the HTTP server does not start.
 - `GEMINI_API_KEY` for analysis, `/api/gemini/test`, and `/api/gemini/ping-ai`. Health and decision reads do not check this key until a Gemini call runs.
+- `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` for `/api/elevenlabs/speak`. There is no new npm package; the route calls the ElevenLabs HTTP API with `fetch`.
 
 <a id="setup"></a>
 
@@ -144,6 +146,8 @@ The server loads environment variables with `dotenv`.
 | --- | --- | --- |
 | `DATABASE_URL` | Yes, to boot | Postgres connection string for `new Pool({ connectionString })`. If it is unset, importing `database.js` throws `DATABASE_URL is missing in .env`. |
 | `GEMINI_API_KEY` | For Gemini routes | Key passed to `new GoogleGenAI({ apiKey })`. If it is unset when a Gemini function runs, that function throws `GEMINI_API_KEY is missing in .env`. |
+| `ELEVENLABS_API_KEY` | For speech | Sent as the `xi-api-key` header to ElevenLabs. |
+| `ELEVENLABS_VOICE_ID` | For speech | Path segment in `https://api.elevenlabs.io/v1/text-to-speech/{voiceId}`. If either speech variable is missing, `/api/elevenlabs/speak` returns HTTP 500 `{ "success": false, "error": "ElevenLabs configuration is missing." }`. |
 | `PORT` | No | HTTP port. Defaults to `3000`. |
 
 No `.env` file is in the current tree. `DECISION/.gitignore` ignores `.env`, `.env.local`, and `.env.*.local` under `DECISION/`. `DECISION/frontend/.gitignore` ignores those env files, plus `node_modules`, `dist`, logs, and editor files. Put `DATABASE_URL`, `GEMINI_API_KEY`, and `PORT` in `DECISION/backend/.env` locally. Do not commit that file.
@@ -152,6 +156,8 @@ No `.env` file is in the current tree. `DECISION/.gitignore` ignores `.env`, `.e
 # DECISION/backend/.env
 DATABASE_URL=postgres://USER:PASSWORD@HOST:5432/DATABASE
 GEMINI_API_KEY=your-gemini-api-key
+ELEVENLABS_API_KEY=your-elevenlabs-api-key
+ELEVENLABS_VOICE_ID=your-voice-id
 PORT=3000
 ```
 
@@ -163,7 +169,7 @@ The UI always uses `http://localhost:3000`. A different `PORT` leaves the top ba
 
 Base URL with the default port: `http://localhost:3000`.
 
-CORS uses the `cors` package defaults, and `express.json()` is mounted.
+CORS uses the `cors` package defaults, and `express.json()` is mounted. Routes are `/api/health`, `/api/gemini`, `/api/decisions`, and `/api/elevenlabs`.
 
 | Method | Path | What it does | UI |
 | --- | --- | --- | --- |
@@ -182,6 +188,17 @@ CORS uses the `cors` package defaults, and `express.json()` is mounted.
 | `PUT` | `/api/decisions/:id/simulator` | Stores `{ variables }` for the What If Simulator | Yes, Save Scenario |
 | `PUT` | `/api/decisions/:id/recommendation` | Stores the AI recommendation JSON | Yes, after generate or regenerate |
 | `DELETE` | `/api/decisions/:id` | Deletes one decision | Yes, after confirm |
+| `POST` | `/api/elevenlabs/speak` | Returns an MP3 for `text` | Yes, summary autoplay and Generate voice |
+
+### `POST /api/elevenlabs/speak`
+
+Body: `{ "text": "<string>" }`. A missing value or a non-string is HTTP 400 `{ "success": false, "error": "Text is required." }`. A string of only spaces is sent. Longer than 5000 characters is HTTP 400 `{ "success": false, "error": "Text is too long. Maximum is 5000 characters." }`.
+
+The route calls ElevenLabs text-to-speech with `model_id` `eleven_multilingual_v2`, `output_format` `mp3_44100_128`, `stability` `0.5`, and `similarity_boost` `0.75`.
+
+Success is HTTP 200 with `Content-Type: audio/mpeg` and the MP3 bytes. It is not JSON.
+
+If ElevenLabs rejects the request, the route logs `ElevenLabs error:` plus the response text and returns that HTTP status with `{ "success": false, "error": "ElevenLabs could not generate speech." }`. Any other failure is HTTP 500 `{ "success": false, "error": "Speech generation failed." }`.
 
 ### `GET /api/health`
 
@@ -471,7 +488,8 @@ HTTP 500: `{ "success": false, "error": "Failed to save recommendation" }`.
 │   │       ├── routes/
 │   │       │   ├── health.routes.js
 │   │       │   ├── gemini.routes.js      # test, clarify, analyze, ping-ai, challenge, recommend
-│   │       │   └── decision.routes.js    # list, save, edit, delete, status, challenge, simulator, recommendation
+│   │       │   ├── decision.routes.js    # list, save, edit, delete, status, challenge, simulator, recommendation
+│   │       │   └── elevenlabs.routes.js  # POST /api/elevenlabs/speak
 │   │       └── services/
 │   │           ├── gemini.service.js
 │   │           ├── decision-clarification.service.js
@@ -499,7 +517,7 @@ HTTP 500: `{ "success": false, "error": "Failed to save recommendation" }`.
 │               ├── Overview.jsx          # list, Edit, Delete
 │               ├── DecisionModal.jsx
 │               ├── ClarificationModal.jsx
-│               ├── AnalysisView.jsx      # analysis, challenge, simulator
+│               ├── AnalysisView.jsx      # tabs, status, voice, challenge
 │               └── Simulator.jsx         # What If Simulator
 ```
 
