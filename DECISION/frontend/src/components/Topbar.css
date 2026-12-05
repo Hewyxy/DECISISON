@@ -1,20 +1,34 @@
 /* Top bar layout */
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  min-height: 66px;
+  gap: 16px;
+  min-height: 64px;
   padding: 0 clamp(22px,5vw,64px);
   border-bottom: 1px solid var(--line);
-  background: rgba(20,21,20,.76);
+  background: rgba(20,21,20,.92);
+  backdrop-filter: blur(16px);
 }
 
 /* Breadcrumb */
 .breadcrumb {
+  display: flex;
+  align-items: center;
+  min-width: 0;
   color: var(--text-primary);
   font-size: 12px;
   font-weight: 500;
+}
+
+.breadcrumb .current {
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .breadcrumb span {
@@ -30,10 +44,12 @@
 /* Connection status */
 .connection-status {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 8px;
   color: var(--muted);
   font-size: 11px;
+  white-space: nowrap;
 }
 
 .connection-status.connected {
@@ -64,14 +80,11 @@
   }
 }
 
-/* Narrow screen */
-@media (max-width: 640px) {
+/* Sit just under the horizontal bar */
+@media (max-width: 850px) {
   .topbar {
-    align-items: flex-start;
-    flex-direction: column;
-    justify-content: center;
-    min-height: 74px;
-    gap: 4px;
-    padding-inline: 20px;
+    top: 64px;
+    min-height: 52px;
+    padding-inline: 16px;
   }
 }

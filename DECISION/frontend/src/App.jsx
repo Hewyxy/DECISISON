@@ -365,7 +365,10 @@ Do not invent answers or make assumptions about missing details.`;
       <Sidebar />
 
       <main className="main-content">
-        <Topbar status={serverStatus} />
+        <Topbar
+          status={serverStatus}
+          section={activeDecision?.title || "Overview"}
+        />
 
         {activeDecision ? (
           <AnalysisView

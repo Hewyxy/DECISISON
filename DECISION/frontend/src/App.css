@@ -6,6 +6,12 @@
   color: var(--text-primary);
 }
 
+@media (max-width: 850px) {
+  .app {
+    flex-direction: column;
+  }
+}
+
 /* Main column */
 .main-content {
   flex: 1;
