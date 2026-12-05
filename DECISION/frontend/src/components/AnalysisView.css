@@ -278,3 +278,143 @@
     width: 100%;
   }
 }
+
+/* AI Recommendation */
+
+.recommendation-section {
+  margin: 64px 0;
+  padding: 32px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: linear-gradient(
+    145deg,
+    rgba(209, 177, 125, 0.07),
+    transparent 65%
+  ), var(--sheet);
+}
+
+.recommendation-section h2 {
+  margin: 12px 0;
+}
+
+.recommendation-intro {
+  max-width: 650px;
+  color: var(--text-secondary);
+  margin-bottom: 24px;
+}
+
+.recommendation-button {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #171713;
+  padding: 13px 20px;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.recommendation-button:hover {
+  opacity: 0.88;
+}
+
+.recommendation-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.recommendation-button.secondary {
+  margin-top: 24px;
+  background: transparent;
+  color: var(--accent);
+}
+
+.recommendation-main {
+  padding: 28px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.recommendation-main h3 {
+  font-family: var(--serif);
+  font-size: 27px;
+  font-weight: 400;
+  margin: 12px 0;
+}
+
+.recommendation-main p,
+.recommendation-confidence p {
+  color: var(--text-secondary);
+  line-height: 1.7;
+}
+
+.recommendation-confidence {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.recommendation-confidence h3 {
+  margin-top: 8px;
+}
+
+.recommendation-confidence p {
+  max-width: 500px;
+}
+
+.recommendation-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.recommendation-card {
+  padding: 22px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.recommendation-card h3 {
+  margin: 10px 0 16px;
+}
+
+.recommendation-card ul {
+  padding-left: 20px;
+  color: var(--text-secondary);
+}
+
+.recommendation-card li {
+  margin-bottom: 10px;
+  line-height: 1.6;
+}
+
+.recommendation-card p {
+  color: var(--text-secondary);
+}
+
+.recommendation-error {
+  color: #e57373;
+  margin-top: 16px;
+}
+
+.recommendation-loading {
+  color: var(--text-secondary);
+  margin-top: 16px;
+}
+
+@media (max-width: 700px) {
+  .recommendation-section {
+    padding: 22px;
+  }
+
+  .recommendation-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .recommendation-confidence {
+    flex-direction: column;
+  }
+}

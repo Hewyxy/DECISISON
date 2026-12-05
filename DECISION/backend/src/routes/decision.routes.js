@@ -15,6 +15,7 @@ router.get("/", async (_request, response) => {
         clarification,
         challenge,
         simulator,
+        recommendation,
         analysis,
         status,
         created_at AS "createdAt"
@@ -324,6 +325,61 @@ router.put("/:id/status", async (request, response) => {
     response.status(500).json({
       success: false,
       error: "Failed to update decision status",
+    });
+  }
+});
+
+
+// PUT /api/decisions/:id/recommendation
+// Save AI recommendation
+router.put("/:id/recommendation", async (request, response) => {
+  try {
+    const { recommendation } = request.body;
+
+    if (!recommendation) {
+      return response.status(400).json({
+        success: false,
+        error: "Recommendation is required",
+      });
+    }
+
+    const result = await pool.query(
+      `
+        UPDATE decisions
+        SET recommendation = $1
+        WHERE id = $2
+        RETURNING
+          id,
+          title,
+          description,
+          clarification,
+          challenge,
+          simulator,
+          recommendation,
+          analysis,
+          status,
+          created_at AS "createdAt"
+      `,
+      [JSON.stringify(recommendation), request.params.id],
+    );
+
+    if (result.rowCount === 0) {
+      return response.status(404).json({
+        success: false,
+        error: "Decision not found",
+      });
+    }
+
+    response.json({
+      success: true,
+      decision: result.rows[0],
+    });
+  } catch (error) {
+    console.error("Failed to save recommendation:", error);
+
+    response.status(500).json({
+      success: false,
+      error: "Failed to save recommendation",
     });
   }
 });

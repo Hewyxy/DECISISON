@@ -3,6 +3,7 @@ import { generateText } from "../services/gemini.service.js";
 import { analyzeDecision } from "../services/decision-analyzer.service.js";
 import { challengeDecision } from "../services/decision-challenge.service.js";
 import { generateClarifyingQuestions } from "../services/decision-clarification.service.js";
+import { generateDecisionRecommendation } from "../services/decision-recomendation.service.js";
 
 const router = Router();
 
@@ -146,6 +147,44 @@ router.post("/challenge", async (req, res) => {
     res.status(500).json({
       success: false,
       error: "Failed to challenge decision.",
+    });
+  }
+});
+
+// POST /api/gemini/recommend
+router.post("/recommend", async (request, response) => {
+  try {
+    const {
+      title,
+      description,
+      analysis,
+      clarification,
+    } = request.body;
+
+    if (!title || !analysis) {
+      return response.status(400).json({
+        success: false,
+        error: "Title and analysis are required",
+      });
+    }
+
+    const recommendation = await generateDecisionRecommendation({
+      title,
+      description,
+      analysis,
+      clarification,
+    });
+
+    response.json({
+      success: true,
+      recommendation,
+    });
+  } catch (error) {
+    console.error("Recommendation generation failed:", error);
+
+    response.status(500).json({
+      success: false,
+      error: "Failed to generate recommendation",
     });
   }
 });

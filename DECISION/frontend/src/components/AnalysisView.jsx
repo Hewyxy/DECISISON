@@ -13,6 +13,13 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
   const [isChallenging, setIsChallenging] = useState(false);
   const [challengeError, setChallengeError] = useState("");
 
+  const [recommendation, setRecommendation] = useState(
+    decision.recommendation || null,
+  );
+  const [isGeneratingRecommendation, setIsGeneratingRecommendation] =
+    useState(false);
+  const [recommendationError, setRecommendationError] = useState("");
+
   const clarification = decision.clarification;
 
   useEffect(() => {
@@ -21,12 +28,75 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
     setIsChallenging(false);
     setStatus(decision.status || "in_progress");
     setStatusError("");
-  }, [decision.id, decision.challenge, decision.status]);
+    setRecommendation(decision.recommendation || null);
+    setRecommendationError("");
+    setIsGeneratingRecommendation(false);
+  }, [
+    decision.id,
+    decision.challenge,
+    decision.recommendation,
+    decision.status,
+  ]);
+
+  async function handleGenerateRecommendation() {
+    setIsGeneratingRecommendation(true);
+    setRecommendationError("");
+
+    try {
+      const response = await fetch(
+        "http://localhost:3000/api/gemini/recommend",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            title: decision.title,
+            description: decision.description,
+            analysis: decision.analysis,
+            clarification: decision.clarification,
+          }),
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || "Failed to generate recommendation.");
+      }
+
+      const saveResponse = await fetch(
+        `http://localhost:3000/api/decisions/${decision.id}/recommendation`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            recommendation: data.recommendation,
+          }),
+        },
+      );
+
+      const savedData = await saveResponse.json();
+
+      if (!saveResponse.ok || !savedData.success) {
+        throw new Error(savedData.error || "Failed to save recommendation.");
+      }
+
+      setRecommendation(savedData.decision.recommendation);
+      onDecisionUpdate?.(savedData.decision);
+    } catch (error) {
+      console.error("Recommendation failed:", error);
+      setRecommendationError(error.message);
+    } finally {
+      setIsGeneratingRecommendation(false);
+    }
+  }
 
   async function handleChallenge() {
     setIsChallenging(true);
     setChallengeError("");
-
     try {
       const response = await fetch(
         "http://localhost:3000/api/gemini/challenge",
@@ -154,7 +224,7 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
 
         {statusError && <p className="status-error">{statusError}</p>}
       </section>
-      
+
       {/* Original context and clarification answers */}
       <section className="context-section">
         <span className="section-kicker">BEHIND THE DECISION</span>
@@ -265,7 +335,115 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
         <h2>One practical next step</h2>
         <p>{analysis.nextStep}</p>
       </section>
+      <section className="recommendation-section">
+        <span className="section-kicker">AI DECISION INTELLIGENCE</span>
+        <h2>AI Recommendation</h2>
 
+        <p className="recommendation-intro">
+          Based on your situation, DECISION evaluates the available information
+          and suggests a reasonable course of action.
+        </p>
+
+        {!recommendation && (
+          <button
+            className="recommendation-button"
+            type="button"
+            onClick={handleGenerateRecommendation}
+            disabled={isGeneratingRecommendation}
+          >
+            {isGeneratingRecommendation
+              ? "Evaluating your decision..."
+              : "Generate Recommendation →"}
+          </button>
+        )}
+
+        {recommendationError && (
+          <p className="recommendation-error">{recommendationError}</p>
+        )}
+
+        {isGeneratingRecommendation && (
+          <p className="recommendation-loading">
+            Evaluating your options, trade-offs and available information...
+          </p>
+        )}
+
+        {recommendation && (
+          <div className="recommendation-results">
+            <div className="recommendation-main">
+              <span className="section-kicker">RECOMMENDED OPTION</span>
+              <h3>{recommendation.recommendedOption}</h3>
+              <p>{recommendation.rationale}</p>
+            </div>
+
+            <div className="recommendation-confidence">
+              <div>
+                <span className="section-kicker">CONFIDENCE LEVEL</span>
+                <h3>{recommendation.confidence}</h3>
+              </div>
+              <p>{recommendation.confidenceReason}</p>
+            </div>
+
+            <div className="recommendation-grid">
+              <div className="recommendation-card">
+                <span className="section-kicker">COUNTERARGUMENTS</span>
+                <h3>Why this might be wrong</h3>
+                {recommendation.counterarguments?.length > 0 ? (
+                  <ul>
+                    {recommendation.counterarguments.map((item, index) => (
+                      <li key={index}>{item}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>No counterarguments identified.</p>
+                )}
+              </div>
+
+              <div className="recommendation-card">
+                <span className="section-kicker">
+                  WHAT COULD CHANGE THE RESULT
+                </span>
+                <h3>What might change our mind</h3>
+                {recommendation.whatCouldChangeRecommendation?.length > 0 ? (
+                  <ul>
+                    {recommendation.whatCouldChangeRecommendation.map(
+                      (item, index) => (
+                        <li key={index}>{item}</li>
+                      ),
+                    )}
+                  </ul>
+                ) : (
+                  <p>No additional factors identified.</p>
+                )}
+              </div>
+
+              <div className="recommendation-card">
+                <span className="section-kicker">MISSING INFORMATION</span>
+                <h3>What we still need to know</h3>
+                {recommendation.missingInformation?.length > 0 ? (
+                  <ul>
+                    {recommendation.missingInformation.map((item, index) => (
+                      <li key={index}>{item}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>No major missing information identified.</p>
+                )}
+              </div>
+            </div>
+
+            <button
+              className="recommendation-button secondary"
+              type="button"
+              onClick={handleGenerateRecommendation}
+              disabled={isGeneratingRecommendation}
+            >
+              {isGeneratingRecommendation
+                ? "Generating..."
+                : "Regenerate Recommendation ↻"}
+            </button>
+          </div>
+        )}
+      </section>
       <section className="challenge-section">
         <span className="section-kicker">CHALLENGE YOUR THINKING</span>
         <h2>What if you're missing something?</h2>
