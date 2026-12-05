@@ -1,0 +1,13 @@
+import "./Overview.css";
+
+export default function Overview({ decisions, onCreate }) {
+  const countLabel = decisions.length === 1 ? "decision in your workspace" : "decisions in your workspace";
+  return <div className="dashboard">
+    <section className="welcome-section"><div className="eyebrow"><span className="eyebrow-line" />YOUR DECISION SPACE</div><h1>Make room for<br /><em>clear thinking.</em></h1><p className="welcome-description">A quiet place to work through what matters and keep track of the choices ahead.</p><button className="primary-button" type="button" onClick={onCreate}><span aria-hidden="true">＋</span> New decision</button><div className="welcome-index" aria-hidden="true">01 <i /> OVERVIEW</div></section>
+    <section className="overview-stats" aria-label="Decision counts"><div className="stat-total"><span className="stat-label">All decisions</span><strong>{String(decisions.length).padStart(2,"0")}</strong><span className="stat-caption">{countLabel}</span></div><div className="stat-pair"><div className="stat-item"><span className="stat-label"><i className="stat-dot open-dot" />In progress</span><strong>{decisions.length}</strong></div><div className="stat-item"><span className="stat-label"><i className="stat-dot settled-dot" />Completed</span><strong>0</strong></div></div></section>
+    <section className="decisions-section"><div className="section-heading"><div><span className="section-kicker">YOUR WORKSPACE</span><h2>Recent decisions</h2></div><span className="decision-count">{String(decisions.length).padStart(2,"0")} <span>ENTRIES</span></span></div>
+      {decisions.length === 0 ? <div className="empty-state"><span className="empty-mark" aria-hidden="true">↘</span><div><h3>Nothing on the table yet.</h3><p>Start with a choice you’ve been turning over. You can add context as you go.</p></div><button className="text-button" type="button" onClick={onCreate}>Create your first decision <span aria-hidden="true">→</span></button></div> : <div className="decision-list">{decisions.map((decision,index)=><article className="decision-card" key={decision.id}><span className="decision-number">{String(index+1).padStart(2,"0")}</span><div className="decision-card-content"><h3>{decision.title}</h3><p>{decision.description || "No notes added"}</p></div><div className="decision-card-meta"><span className="open-badge"><i className="stat-dot open-dot" />In progress</span><time>{decision.createdAt}</time></div></article>)}</div>}
+    </section><footer className="dashboard-footer"><span>DECISION <i>©</i> 2026</span><span>Private by design · Stored in this browser</span></footer>
+  </div>;
+}
+
