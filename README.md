@@ -17,7 +17,9 @@ If you are developing a production application, we recommend using TypeScript wi
 
 ## The application
 
-The frontend in this repository is that Vite + React setup, built out as a local workspace for writing down choices. You add a decision with a title and optional notes, and the page lists what you added during that visit. A separate Express API exposes a health check, and the page shows whether that API is reachable.
+The frontend in this repository is that Vite + React setup, built out as a local workspace for writing down choices. You add a decision with a title and optional notes, and the page lists what you added during that visit. The page also shows whether the API is reachable.
+
+The API can send a free-form prompt, or a decision description, to Gemini. Saving a decision in the browser does not call those routes. The list on the page stays in React state.
 
 The GitHub repository is named **DECISISON**. Run the app from the `DECISION/` directory. `DECISION/frontend/README.md` repeats the Vite template notes above.
 
@@ -37,8 +39,9 @@ This frontend depends on `@vitejs/plugin-react` (the Oxc plugin). `@vitejs/plugi
   The JSON body is not rendered.
 - **Placeholder navigation.** “Overview” is the only enabled sidebar item. “My decisions” and “Insights” are disabled buttons.
 - **Static workspace label.** The sidebar shows the avatar letter “Y” and the name “My workspace”. There is no sign-in.
+- **Gemini on the API.** `POST /api/gemini/test` generates text from a prompt. `POST /api/gemini/analyze` sends a decision description through the same client and returns the model’s write-up. Request and response shapes are in [API](#api). No file under `DECISION/frontend/src` calls either route.
 
-Decisions are React state on the page. A reload starts from an empty list. The source does not read or write `localStorage`, `sessionStorage`, or a decisions endpoint. The lines “Saved in this browser” and “Private by design · Stored in this browser” are static copy in the sidebar and footer.
+Decisions on the page are React state. A reload starts from an empty list. The page does not read or write `localStorage` or `sessionStorage`. The lines “Saved in this browser” and “Private by design · Stored in this browser” are static copy in the sidebar and footer.
 
 The layout is a dark theme (gold accent, serif headings) with breakpoints in the sidebar, overview, top bar, and dialog styles for narrower windows.
 
@@ -50,18 +53,17 @@ Two independent npm packages. There is no root `package.json`, workspace, Docker
 | --- | --- |
 | UI | React 19 and React DOM (`^19.3.1`), Vite 8 (`^8.4.0`), `@vitejs/plugin-react` (`^6.3.0`). JavaScript and JSX. |
 | UI lint | Oxlint (`^1.94.0`). |
-| API | Node.js ESM, Express 5 (`^5.3.0`), `cors` (`^2.8.6`), `dotenv` (`^18.0.10`). Dev server: nodemon (`^3.1.14`). |
+| API | Node.js ESM, Express 5 (`^5.3.0`), `cors` (`^2.8.6`), `dotenv` (`^18.0.10`), `@google/genai` (`^3.7.0`). Dev server: nodemon (`^3.1.14`). |
 
-`package-lock.json` in each package pins the install (lockfile version 3). Current locks include React 19.3.1, Vite 8.4.1, `@vitejs/plugin-react` 6.3.1, Oxlint 1.96.0, Express 5.3.0, and nodemon 3.1.14.
+`package-lock.json` in each package pins the install (lockfile version 3). Current locks include React 19.3.1, Vite 8.4.1, `@vitejs/plugin-react` 6.3.1, Oxlint 1.96.0, Express 5.3.0, `@google/genai` 3.7.0, and nodemon 3.1.14.
 
-The API `package.json` also lists `@google/genai` (`^3.7.0`) and `pg` (`^8.23.1`). No file under `DECISION/backend/src` imports them. The app does not call a model and does not open a database.
+`DECISION/backend/src/services/gemini.service.js` imports `GoogleGenAI` from `@google/genai` and calls `models.generateContent` with the model name `gemini-3.8-flash`. `pg` (`^8.23.1`) is listed in the API `package.json`. No file under `DECISION/backend/src` imports it.
 
 ## Requirements
 
-- [Node.js](https://nodejs.org/) `^20.19.0` or `>=22.12.0` (the range Vite 8 declares).
+- [Node.js](https://nodejs.org/) 22.12 or newer to run the API and the UI together. Vite 8 declares `^20.19.0 || >=22.12.0`. `@google/genai` declares `node >= 22`, and `server.js` loads the Gemini routes at startup.
 - npm (the repo ships `package-lock.json` files).
-
-`@google/genai` declares `node >= 22`. The server does not import that package, so the health API and the UI run on the Vite range above.
+- A Gemini API key in `GEMINI_API_KEY` for `POST /api/gemini/test` and `POST /api/gemini/analyze`. The health check does not need it.
 
 ## Install and run
 
@@ -110,13 +112,14 @@ npm run lint
 
 ## Configuration
 
-The server loads environment variables with `dotenv` and reads one of them:
+The server loads environment variables with `dotenv`.
 
 | Variable | Role |
 | --- | --- |
 | `PORT` | HTTP port. Defaults to `3000` when unset. |
+| `GEMINI_API_KEY` | API key passed to `new GoogleGenAI({ apiKey })` in `gemini.service.js`. If it is unset, that function throws `GEMINI_API_KEY is missing in .env`. The Gemini routes catch that and respond with HTTP 500. |
 
-No `.env` file is committed. `DECISION/.gitignore` ignores `.env`, `.env.local`, and `.env.*.local` anywhere under `DECISION/`. `DECISION/frontend/.gitignore` ignores those same env files, plus `node_modules`, `dist`, logs, and editor files. You can create `DECISION/backend/.env` locally if you want `dotenv` to set `PORT`.
+No `.env` file is committed. `DECISION/.gitignore` ignores `.env`, `.env.local`, and `.env.*.local` anywhere under `DECISION/`. `DECISION/frontend/.gitignore` ignores those same env files, plus `node_modules`, `dist`, logs, and editor files. Create `DECISION/backend/.env` locally with `PORT` and `GEMINI_API_KEY`. Do not commit the key.
 
 The UI always calls `http://localhost:3000/api/health`. If you move the API off port 3000, the top bar stays on “Local API unavailable” unless something else answers on port 3000.
 
@@ -124,7 +127,7 @@ The UI always calls `http://localhost:3000/api/health`. If you move the API off 
 
 Base URL when using the default port: `http://localhost:3000`.
 
-CORS is enabled with the `cors` package defaults, and `express.json()` is mounted. The only route is the health check.
+CORS is enabled with the `cors` package defaults, and `express.json()` is mounted. Routes are mounted at `/api/health` and `/api/gemini`.
 
 ### `GET /api/health`
 
@@ -140,6 +143,103 @@ CORS is enabled with the `cors` package defaults, and `express.json()` is mounte
 curl http://localhost:3000/api/health
 ```
 
+### `POST /api/gemini/test`
+
+Sends `prompt` to Gemini and returns the model text.
+
+Request body:
+
+```json
+{ "prompt": "Explain the tradeoff in one paragraph." }
+```
+
+`prompt` must be a non-empty string. A missing value, `""`, or a non-string is HTTP 400:
+
+```json
+{ "error": "Prompt is required" }
+```
+
+A string of only spaces is sent through as the prompt.
+
+Success is HTTP 200. `result` is `response.text` from `ai.models.generateContent` (`model`: `gemini-3.8-flash`, `contents`: the prompt string):
+
+```json
+{
+  "success": true,
+  "result": "…"
+}
+```
+
+Failure inside the client, including a missing `GEMINI_API_KEY`, is HTTP 500. The route logs `Gemini error:` and the error object.
+
+```json
+{
+  "success": false,
+  "error": "GEMINI_API_KEY is missing in .env"
+}
+```
+
+```bash
+curl -X POST http://localhost:3000/api/gemini/test \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"Explain the tradeoff in one paragraph."}'
+```
+
+### `POST /api/gemini/analyze`
+
+Turns `description` into an analysis prompt and returns the model’s text. `decision-analyzer.service.js` tells the model to act as DECISION, not to choose for the user, and not to invent facts. It asks for this exact markdown structure:
+
+```markdown
+## 1. Decision Summary
+## 2. Important Factors
+## 3. Missing Information
+## 4. Potential Risks
+## 5. Clarifying Questions
+## 6. Next Step
+```
+
+Clarifying questions are capped at 5 in the prompt. The route does not parse the markdown. `analysis` is the raw string from `generateText`.
+
+Request body:
+
+```json
+{ "description": "Should I take the offer?" }
+```
+
+`description` must be a non-empty string. A missing value, `""`, or a non-string is HTTP 400:
+
+```json
+{ "error": "Decision description is required" }
+```
+
+A string of only spaces is accepted and placed inside the analysis prompt.
+
+Success is HTTP 200:
+
+```json
+{
+  "success": true,
+  "analysis": "## 1. Decision Summary\n…"
+}
+```
+
+The route logs `Analyzing decision...` before the call and `Decision analysis completed!` after it.
+
+Failure is HTTP 500, logged as `Decision analysis error:`:
+
+```json
+{
+  "success": false,
+  "error": "GEMINI_API_KEY is missing in .env"
+}
+```
+
+```bash
+curl -X POST http://localhost:3000/api/gemini/analyze \
+  -H 'Content-Type: application/json' \
+  -d '{"description":"Should I take the offer?"}'
+```
+
 ## Project structure
 
 ```
@@ -152,9 +252,13 @@ curl http://localhost:3000/api/health
 │   │   ├── package-lock.json
 │   │   ├── node_modules/              # still committed; no backend .gitignore
 │   │   └── src/
-│   │       ├── server.js              # Express app
-│   │       └── routes/
-│   │           └── health.routes.js   # GET /api/health
+│   │       ├── server.js              # Express app; mounts /api/health and /api/gemini
+│   │       ├── routes/
+│   │       │   ├── health.routes.js   # GET /api/health
+│   │       │   └── gemini.routes.js   # POST /api/gemini/test and /analyze
+│   │       └── services/
+│   │           ├── gemini.service.js          # GoogleGenAI client, model gemini-3.8-flash
+│   │           └── decision-analyzer.service.js  # analysis prompt around a description
 │   └── frontend/
 │       ├── package.json
 │       ├── package-lock.json
