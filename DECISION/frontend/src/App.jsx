@@ -27,6 +27,8 @@ export default function App() {
 
   const [editingDecision, setEditingDecision] = useState(null);
 
+  const [activePage, setActivePage] = useState("overview");
+
   // Open the form for creating a new decision
   function openCreateModal() {
     setEditingDecision(null);
@@ -151,18 +153,15 @@ export default function App() {
 Additional context:
 ${description.trim() || "No additional context provided."}`;
 
-      const response = await fetch(
-        "http://localhost:3000/api/gemini/clarify",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            description: initialContext,
-          }),
+      const response = await fetch("http://localhost:3000/api/gemini/clarify", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
         },
-      );
+        body: JSON.stringify({
+          description: initialContext,
+        }),
+      });
 
       const data = await response.json();
 
@@ -235,18 +234,15 @@ Do not invent answers or make assumptions about missing details.`;
 
     try {
       // Ask Gemini for the full analysis
-      const response = await fetch(
-        "http://localhost:3000/api/gemini/analyze",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            description: fullContext,
-          }),
+      const response = await fetch("http://localhost:3000/api/gemini/analyze", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
         },
-      );
+        body: JSON.stringify({
+          description: fullContext,
+        }),
+      });
 
       const data = await response.json();
 
@@ -261,20 +257,17 @@ Do not invent answers or make assumptions about missing details.`;
       };
 
       // Save the analysis and clarification answers in the database
-      const saveResponse = await fetch(
-        "http://localhost:3000/api/decisions",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            ...newDecision,
-            analysis: data.analysis,
-            clarification: completedClarification,
-          }),
+      const saveResponse = await fetch("http://localhost:3000/api/decisions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
         },
-      );
+        body: JSON.stringify({
+          ...newDecision,
+          analysis: data.analysis,
+          clarification: completedClarification,
+        }),
+      });
 
       const savedData = await saveResponse.json();
 
@@ -362,17 +355,20 @@ Do not invent answers or make assumptions about missing details.`;
 
   return (
     <div className="app">
-      <Sidebar />
+      <Sidebar
+        activePage={activePage}
+        onNavigate={(page) => {
+          setActiveDecision(null);
+          setActivePage(page);
+        }}
+      />
 
       <main className="main-content">
         <Topbar status={serverStatus} />
 
         {activeDecision ? (
-          <AnalysisView
-            decision={activeDecision}
-            onBack={returnToOverview}
-          />
-        ) : (
+          <AnalysisView decision={activeDecision} onBack={returnToOverview} />
+        ) : activePage === "overview" ? (
           <Overview
             decisions={decisions}
             onCreate={openCreateModal}
@@ -380,6 +376,84 @@ Do not invent answers or make assumptions about missing details.`;
             onDeleteDecision={handleDeleteDecision}
             onEditDecision={handleEditDecision}
           />
+        ) : activePage === "decisions" ? (
+          <section className="page-content">
+            <span className="section-kicker">YOUR WORKSPACE</span>
+            <h1>My decisions.</h1>
+            <p>Every decision you've analyzed and saved.</p>
+
+            <div className="decisions-list">
+              {decisions.length === 0 ? (
+                <p>No decisions yet. Create your first one from Overview.</p>
+              ) : (
+                decisions.map((decision) => (
+                  <article className="decision-list-item" key={decision.id}>
+                    <div>
+                      <h3>{decision.title}</h3>
+                      <p>{decision.description || "No additional context."}</p>
+                      <span>{decision.status || "In progress"}</span>
+                    </div>
+
+                    <div className="decision-list-actions">
+                      <button
+                        type="button"
+                        onClick={() => setActiveDecision(decision)}
+                      >
+                        Open
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleEditDecision(decision)}
+                      >
+                        Edit
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteDecision(decision.id)}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </article>
+                ))
+              )}
+            </div>
+          </section>
+        ) : (
+          <section className="page-content">
+            <span className="section-kicker">YOUR PROGRESS</span>
+            <h1>Insights.</h1>
+            <p>A closer look at your decision-making activity.</p>
+
+            <div className="insights-grid">
+              <div className="insight-card">
+                <span>Total decisions</span>
+                <strong>{decisions.length}</strong>
+              </div>
+
+              <div className="insight-card">
+                <span>Completed</span>
+                <strong>
+                  {
+                    decisions.filter((item) => item.status === "completed")
+                      .length
+                  }
+                </strong>
+              </div>
+
+              <div className="insight-card">
+                <span>In progress</span>
+                <strong>
+                  {
+                    decisions.filter((item) => item.status !== "completed")
+                      .length
+                  }
+                </strong>
+              </div>
+            </div>
+          </section>
         )}
       </main>
 
@@ -391,9 +465,7 @@ Do not invent answers or make assumptions about missing details.`;
           setDescription={setDescription}
           onClose={closeModal}
           onSubmit={
-            editingDecision
-              ? handleUpdateDecision
-              : handleStartClarification
+            editingDecision ? handleUpdateDecision : handleStartClarification
           }
           isEditing={Boolean(editingDecision)}
           isAnalyzing={isAnalyzing}
@@ -419,8 +491,7 @@ Do not invent answers or make assumptions about missing details.`;
             <span className="section-kicker">DECISION ENGINE</span>
             <h2>{loadingMessage || "Working on your decision..."}</h2>
             <p>
-              DECISION is processing your information. This may take a
-              moment.
+              DECISION is processing your information. This may take a moment.
             </p>
           </div>
         </div>

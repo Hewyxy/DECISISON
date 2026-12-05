@@ -9,6 +9,8 @@ export default function AnalysisView({ decision, onBack }) {
   const [isChallenging, setIsChallenging] = useState(false);
   const [challengeError, setChallengeError] = useState("");
 
+  const clarification = decision.clarification;
+
   useEffect(() => {
     setChallenge(decision.challenge || null);
     setChallengeError("");
@@ -41,7 +43,6 @@ export default function AnalysisView({ decision, onBack }) {
         throw new Error(data.error || "Failed to challenge decision.");
       }
 
-      // Save challenge to Tiger Data
       const saveResponse = await fetch(
         `http://localhost:3000/api/decisions/${decision.id}/challenge`,
         {
@@ -81,6 +82,54 @@ export default function AnalysisView({ decision, onBack }) {
         <h1>{decision.title}</h1>
         <p>{decision.description || "No additional context provided."}</p>
       </header>
+
+      {/* Original context and clarification answers */}
+      <section className="context-section">
+        <span className="section-kicker">BEHIND THE DECISION</span>
+        <h2>Your Context</h2>
+        <p className="context-description">
+          The information you provided before the analysis.
+        </p>
+
+        <div className="context-original">
+          <span className="context-label">ORIGINAL DESCRIPTION</span>
+          <p>
+            {decision.description ||
+              "No additional context was provided."}
+          </p>
+        </div>
+
+        {clarification?.questions?.length > 0 ? (
+          <div className="context-questions">
+            <h3>Clarification answers</h3>
+
+            {clarification.questions.map((item, index) => (
+              <article className="context-question" key={item.id || index}>
+                <span className="context-question-number">
+                  QUESTION {String(index + 1).padStart(2, "0")}
+                </span>
+
+                <h4>{item.question}</h4>
+
+                {item.reason && (
+                  <p className="context-reason">{item.reason}</p>
+                )}
+
+                <div className="context-answer">
+                  <span>YOUR ANSWER</span>
+                  <p>
+                    {item.answer?.trim() || "Not answered"}
+                  </p>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p className="context-empty">
+            No clarification questions were recorded for this decision.
+          </p>
+        )}
+      </section>
 
       <section className="analysis-summary">
         <span className="section-kicker">THE BIG PICTURE</span>
@@ -172,7 +221,9 @@ export default function AnalysisView({ decision, onBack }) {
           </button>
         )}
 
-        {challengeError && <p className="challenge-error">{challengeError}</p>}
+        {challengeError && (
+          <p className="challenge-error">{challengeError}</p>
+        )}
 
         {isChallenging && (
           <p className="challenge-loading">
@@ -244,7 +295,9 @@ export default function AnalysisView({ decision, onBack }) {
           </div>
         )}
       </section>
+
       <Simulator decision={decision} />
+
       <p className="analysis-disclaimer">
         DECISION helps you think through your options. The final choice is
         yours.
