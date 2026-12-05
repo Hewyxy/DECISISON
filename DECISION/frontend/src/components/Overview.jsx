@@ -1,6 +1,11 @@
 import "./Overview.css";
 
-export default function Overview({ decisions, onCreate, onSelectDecision }) {
+export default function Overview({
+  decisions,
+  onCreate,
+  onSelectDecision,
+  onDeleteDecision,
+}) {
   const countLabel =
     decisions.length === 1
       ? "decision in your workspace"
@@ -121,6 +126,17 @@ export default function Overview({ decisions, onCreate, onSelectDecision }) {
                   <time>
                     {new Date(decision.createdAt).toLocaleDateString()}
                   </time>
+                  <button
+                    className="delete-button"
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onDeleteDecision(decision.id);
+                    }}
+                    aria-label={`Delete ${decision.title}`}
+                  >
+                    Delete
+                  </button>
                 </div>
               </article>
             ))}

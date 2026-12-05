@@ -129,6 +129,39 @@ ${newDecision.description || "No additional context provided."}`,
     setActiveDecision(null);
   }
 
+  async function handleDeleteDecision(id) {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this decision?",
+    );
+
+    if (!confirmed) return;
+
+    try {
+      const response = await fetch(
+        `http://localhost:3000/api/decisions/${id}`,
+        {
+          method: "DELETE",
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || "Failed to delete decision.");
+      }
+
+      setDecisions((previous) =>
+        previous.filter((decision) => decision.id !== id),
+      );
+
+      if (activeDecision?.id === id) {
+        setActiveDecision(null);
+      }
+    } catch (error) {
+      console.error("Delete failed:", error);
+      alert(error.message);
+    }
+  }
   return (
     <div className="app">
       <Sidebar />
@@ -143,6 +176,7 @@ ${newDecision.description || "No additional context provided."}`,
             decisions={decisions}
             onCreate={() => setShowModal(true)}
             onSelectDecision={setActiveDecision}
+            onDeleteDecision={handleDeleteDecision}
           />
         )}
       </main>

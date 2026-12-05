@@ -5,7 +5,7 @@ import { pool } from "../config/database.js";
 const router = Router();
 
 // GET /api/decisions
-// Получить все решения
+// Get all decisions
 router.get("/", async (_request, response) => {
   try {
     const result = await pool.query(`
@@ -35,7 +35,7 @@ router.get("/", async (_request, response) => {
 });
 
 // POST /api/decisions
-// Сохранить новое решение
+// Save a new decision
 router.post("/", async (request, response) => {
   try {
     const { id, title, description, analysis } = request.body;
@@ -82,7 +82,7 @@ router.post("/", async (request, response) => {
 });
 
 // DELETE /api/decisions/:id
-// Удалить решение
+// Delete a decision by ID
 router.delete("/:id", async (request, response) => {
   try {
     const result = await pool.query(
@@ -110,5 +110,62 @@ router.delete("/:id", async (request, response) => {
     });
   }
 });
+
+
+// PUT /api/decisions/:id
+// Update an existing decision
+router.put("/:id", async (request, response) => {
+  try {
+    const { title, description } = request.body;
+
+    if (!title || !title.trim()) {
+      return response.status(400).json({
+        success: false,
+        error: "Title is required",
+      });
+    }
+
+    const result = await pool.query(
+      `
+        UPDATE decisions
+        SET title = $1,
+            description = $2
+        WHERE id = $3
+        RETURNING
+          id,
+          title,
+          description,
+          analysis,
+          status,
+          created_at AS "createdAt"
+      `,
+      [
+        title.trim(),
+        description?.trim() || "",
+        request.params.id,
+      ]
+    );
+
+    if (result.rowCount === 0) {
+      return response.status(404).json({
+        success: false,
+        error: "Decision not found",
+      });
+    }
+
+    response.json({
+      success: true,
+      decision: result.rows[0],
+    });
+  } catch (error) {
+    console.error("Failed to update decision:", error);
+
+    response.status(500).json({
+      success: false,
+      error: "Failed to update decision",
+    });
+  }
+});
+
 
 export default router;
