@@ -61,4 +61,23 @@ router.post("/analyze", async (request, response) => {
     });
   }
 });
+
+router.get("/ping-ai", async (_request, response) => {
+  try {
+    const result = await generateText("Reply with exactly: OK");
+
+    response.json({
+      success: true,
+      result
+    });
+  } catch (error) {
+    console.error("Gemini ping error:", error);
+
+    response.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+
 export default router;
