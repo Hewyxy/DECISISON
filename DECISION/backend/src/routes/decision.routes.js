@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 import { pool } from "../config/database.js";
 
@@ -55,16 +54,12 @@ router.post("/", async (request, response) => {
           id,
           title,
           description,
+          challenge,
           analysis,
           status,
           created_at AS "createdAt"
       `,
-      [
-        id,
-        title.trim(),
-        description?.trim() || "",
-        analysis,
-      ]
+      [id, title.trim(), description?.trim() || "", analysis],
     );
 
     response.status(201).json({
@@ -87,7 +82,7 @@ router.delete("/:id", async (request, response) => {
   try {
     const result = await pool.query(
       "DELETE FROM decisions WHERE id = $1 RETURNING id",
-      [request.params.id]
+      [request.params.id],
     );
 
     if (result.rowCount === 0) {
@@ -110,7 +105,6 @@ router.delete("/:id", async (request, response) => {
     });
   }
 });
-
 
 // PUT /api/decisions/:id
 // Update an existing decision
@@ -135,15 +129,12 @@ router.put("/:id", async (request, response) => {
           id,
           title,
           description,
+          challenge,
           analysis,
           status,
           created_at AS "createdAt"
       `,
-      [
-        title.trim(),
-        description?.trim() || "",
-        request.params.id,
-      ]
+      [title.trim(), description?.trim() || "", request.params.id],
     );
 
     if (result.rowCount === 0) {
@@ -167,5 +158,50 @@ router.put("/:id", async (request, response) => {
   }
 });
 
+// PUT /api/decisions/:id/challenge
+// Save challenge analysis
+router.put("/:id/challenge", async (request, response) => {
+  try {
+    const { challenge } = request.body;
+
+    if (!challenge || typeof challenge !== "object") {
+      return response.status(400).json({
+        success: false,
+        error: "Valid challenge data is required",
+      });
+    }
+
+    const result = await pool.query(
+      `
+        UPDATE decisions
+        SET challenge = $1
+        WHERE id = $2
+        RETURNING
+          id,
+          challenge
+      `,
+      [JSON.stringify(challenge), request.params.id],
+    );
+
+    if (result.rowCount === 0) {
+      return response.status(404).json({
+        success: false,
+        error: "Decision not found",
+      });
+    }
+
+    response.json({
+      success: true,
+      challenge: result.rows[0].challenge,
+    });
+  } catch (error) {
+    console.error("Failed to save challenge:", error);
+
+    response.status(500).json({
+      success: false,
+      error: "Failed to save challenge",
+    });
+  }
+});
 
 export default router;

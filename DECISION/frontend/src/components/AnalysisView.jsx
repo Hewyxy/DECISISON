@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import "./AnalysisView.css";
 
@@ -10,10 +9,10 @@ export default function AnalysisView({ decision, onBack }) {
   const [challengeError, setChallengeError] = useState("");
 
   useEffect(() => {
-    setChallenge(null);
+    setChallenge(decision.challenge || null);
     setChallengeError("");
     setIsChallenging(false);
-  }, [decision.id]);
+  }, [decision.id, decision.challenge]);
 
   async function handleChallenge() {
     setIsChallenging(true);
@@ -32,7 +31,7 @@ export default function AnalysisView({ decision, onBack }) {
             description: decision.description,
             analysis,
           }),
-        }
+        },
       );
 
       const data = await response.json();
@@ -41,7 +40,27 @@ export default function AnalysisView({ decision, onBack }) {
         throw new Error(data.error || "Failed to challenge decision.");
       }
 
-      setChallenge(data.challenge);
+      // Save challenge to Tiger Data
+      const saveResponse = await fetch(
+        `http://localhost:3000/api/decisions/${decision.id}/challenge`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            challenge: data.challenge,
+          }),
+        },
+      );
+
+      const savedData = await saveResponse.json();
+
+      if (!saveResponse.ok || !savedData.success) {
+        throw new Error(savedData.error || "Failed to save challenge.");
+      }
+
+      setChallenge(savedData.challenge);
     } catch (error) {
       console.error("Challenge failed:", error);
       setChallengeError(error.message);
@@ -136,8 +155,8 @@ export default function AnalysisView({ decision, onBack }) {
         <span className="section-kicker">CHALLENGE YOUR THINKING</span>
         <h2>What if you're missing something?</h2>
         <p>
-          Let DECISION challenge your assumptions, uncover blind spots
-          and explore arguments against your current direction.
+          Let DECISION challenge your assumptions, uncover blind spots and
+          explore arguments against your current direction.
         </p>
 
         {!challenge && (
@@ -146,13 +165,13 @@ export default function AnalysisView({ decision, onBack }) {
             onClick={handleChallenge}
             disabled={isChallenging}
           >
-            {isChallenging ? "Challenging your decision..." : "Challenge My Decision →"}
+            {isChallenging
+              ? "Challenging your decision..."
+              : "Challenge My Decision →"}
           </button>
         )}
 
-        {challengeError && (
-          <p className="challenge-error">{challengeError}</p>
-        )}
+        {challengeError && <p className="challenge-error">{challengeError}</p>}
 
         {isChallenging && (
           <p className="challenge-loading">
@@ -226,7 +245,8 @@ export default function AnalysisView({ decision, onBack }) {
       </section>
 
       <p className="analysis-disclaimer">
-        DECISION helps you think through your options. The final choice is yours.
+        DECISION helps you think through your options. The final choice is
+        yours.
       </p>
     </div>
   );

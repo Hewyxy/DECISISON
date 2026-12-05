@@ -13,4 +13,10 @@ export async function initializeDatabase() {
   `);
 
   console.log("Decisions table is ready!");
+  await pool.query(`
+  ALTER TABLE decisions
+  ADD COLUMN IF NOT EXISTS challenge JSONB;
+`);
+
+  console.log("Challenge column is ready!");
 }
