@@ -52,29 +52,13 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
     }
   }, [audioUrl]);
 
-  async function handleListenToRecommendation(
-    recommendationToSpeak = recommendation,
-  ) {
-    if (!recommendationToSpeak) return;
+  async function handleSpeakText(text) {
+    if (!text) return;
+    audioRef.current?.pause();
 
     try {
       setIsGeneratingAudio(true);
       setAudioError("");
-
-      const speechText = `
-        Alright, let's take a look at your decision.
-
-        After considering the information you've provided, here's what I would suggest.
-
-        ${recommendationToSpeak.recommendedOption}.
-
-        Here's why I think this could be the right direction.
-        ${recommendationToSpeak.rationale}
-        
-        Of course, this isn't a final answer. There may be things we haven't considered yet.
-
-        Ultimately, the decision is yours. I'm here to help you think it through.
-        `;
 
       const response = await fetch(
         "http://localhost:3000/api/elevenlabs/speak",
@@ -83,7 +67,7 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ text: speechText }),
+          body: JSON.stringify({ text }),
         },
       );
 
@@ -107,6 +91,52 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
     }
   }
 
+  const spokenSummaryRef = useRef(null);
+
+  useEffect(() => {
+    const summary = decision.analysis?.summary;
+
+    if (!summary || spokenSummaryRef.current === decision.id) {
+      return;
+    }
+
+    spokenSummaryRef.current = decision.id;
+
+    const speechText = `
+    Alright, I've finished analyzing your decision.
+
+    Let's start with a quick summary.
+
+    ${summary}
+
+    Let's take a closer look at the details.
+  `;
+
+    handleSpeakText(speechText);
+  }, [decision.id, decision.analysis?.summary]);
+
+  async function handleListenToRecommendation(
+    recommendationToSpeak = recommendation,
+  ) {
+    if (!recommendationToSpeak) return;
+
+    const speechText = `
+    Alright, let's take a look at your decision.
+
+    After considering the information you've provided, here's what I would suggest.
+
+    ${recommendationToSpeak.recommendedOption}.
+
+    Here's why I think this could be the right direction.
+    ${recommendationToSpeak.rationale}
+
+    Of course, this isn't a final answer. There may be things we haven't considered yet.
+
+    Ultimately, the decision is yours. I'm here to help you think it through.
+  `;
+
+    await handleSpeakText(speechText);
+  }
   async function handleGenerateRecommendation() {
     setIsGeneratingRecommendation(true);
     setRecommendationError("");
@@ -559,8 +589,6 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
               {isGeneratingAudio ? "Generating voice..." : "Generate voice"}
             </button>
 
-            {audioUrl && <audio ref={audioRef} controls src={audioUrl} />}
-
             {audioError && (
               <p className="recommendation-audio-error">{audioError}</p>
             )}
@@ -665,7 +693,11 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
       )}
 
       {activeTab === "simulator" && <Simulator decision={decision} />}
-
+      <audio
+        ref={audioRef}
+        src={audioUrl || undefined}
+        style={{ display: "none" }}
+        />
       <p className="analysis-disclaimer">
         DECISION helps you think through your options. The final choice is
         yours.
