@@ -17,6 +17,8 @@ export default function App() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
 
+  const [options, setOptions] = useState(["", ""]);
+
   const [clarification, setClarification] = useState(null);
   const [answers, setAnswers] = useState({});
 
@@ -39,6 +41,7 @@ export default function App() {
     setDescription("");
     setAnalysisError("");
     setShowModal(true);
+    setOptions(["", ""]);
   }
 
   // Open the form for editing an existing decision
@@ -48,6 +51,7 @@ export default function App() {
     setDescription(decision.description || "");
     setShowModal(true);
     setAnalysisError("");
+    setOptions(decision.options?.length >= 2 ? decision.options : ["", ""]);
   }
 
   // Update an existing decision
@@ -71,6 +75,7 @@ export default function App() {
           body: JSON.stringify({
             title: title.trim(),
             description: description.trim(),
+            options: options.filter((option) => option.trim()),
           }),
         },
       );
@@ -153,8 +158,17 @@ export default function App() {
     try {
       const initialContext = `Decision: ${title.trim()}
 
+
 Additional context:
-${description.trim() || "No additional context provided."}`;
+${description.trim() || "No additional context provided."}
+
+Options being considered:
+${
+  options
+    .filter((option) => option.trim())
+    .map((option, index) => `${index + 1}. ${option.trim()}`)
+    .join("\n") || "No options provided yet."
+}`;
 
       const response = await fetch("http://localhost:3000/api/gemini/clarify", {
         method: "POST",
@@ -228,6 +242,13 @@ Answer: ${question.answer || "Not provided — this information is unknown."}`;
 Initial context:
 ${description.trim() || "No additional context provided."}
 
+Options being considered:
+${
+  options
+    .filter((option) => option.trim())
+    .map((option, index) => `${index + 1}. ${option.trim()}`)
+    .join("\n") || "No options provided yet."
+}
 Clarification questions and answers:
 ${clarificationContext || "No clarification questions were generated."}
 
@@ -257,6 +278,7 @@ Do not invent answers or make assumptions about missing details.`;
         id: crypto.randomUUID(),
         title: title.trim(),
         description: description.trim(),
+        options: options.filter((option) => option.trim()),
       };
 
       // Save the analysis and clarification answers in the database
@@ -315,6 +337,7 @@ Do not invent answers or make assumptions about missing details.`;
     setAnswers({});
     setAnalysisError("");
     setEditingDecision(null);
+    setOptions(["", ""]);
   }
 
   function returnToOverview() {
@@ -682,6 +705,8 @@ Do not invent answers or make assumptions about missing details.`;
           isEditing={Boolean(editingDecision)}
           isAnalyzing={isAnalyzing}
           error={analysisError}
+          options={options}
+          setOptions={setOptions}
         />
       )}
 

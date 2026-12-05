@@ -498,12 +498,14 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
           )}
 
           {isGeneratingRecommendation && (
-            <p className="recommendation-loading">
-              Evaluating your options, trade-offs and available information...
+            <p className="recommendation-loading" role="status" aria-live="polite">
+              {isGeneratingAudio
+                ? "Loading your voice-over..."
+                : "Evaluating your options, trade-offs and available information..."}
             </p>
           )}
 
-          {recommendation && (
+          {recommendation && !isGeneratingRecommendation && (
             <div className="recommendation-results">
               <div className="recommendation-main">
                 <span className="section-kicker">RECOMMENDED OPTION</span>
