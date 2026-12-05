@@ -1,27 +1,37 @@
-# DECISION
+<p align="center">
+  <img src="DECISION/frontend/public/decision-logo.png" alt="DECISION logo" width="220" />
+</p>
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+<h1 align="center">DECISION</h1>
 
-Currently, two official plugins are available:
+<p align="center">
+  Write down a choice, ask Gemini to analyze it, and keep the result in Postgres.
+</p>
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+<p align="center">
+  <a href="https://react.dev/"><img alt="React 19" src="https://img.shields.io/badge/React-19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" /></a>
+  <a href="https://vite.dev/"><img alt="Vite 8" src="https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white" /></a>
+  <a href="https://expressjs.com/"><img alt="Express 5" src="https://img.shields.io/badge/Express-5-000000?style=for-the-badge&logo=express&logoColor=white" /></a>
+  <a href="https://www.postgresql.org/"><img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-pg-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" /></a>
+  <a href="https://ai.google.dev/gemini-api/docs"><img alt="Gemini" src="https://img.shields.io/badge/Gemini-3.5_Flash_Lite-8E75B2?style=for-the-badge&logo=google-gemini&logoColor=white" /></a>
+  <a href="https://nodejs.org/"><img alt="Node.js 22+" src="https://img.shields.io/badge/Node.js-22+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" /></a>
+</p>
 
-## React Compiler
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#tech-stack">Tech stack</a> ·
+  <a href="#setup">Setup</a> ·
+  <a href="#environment">Environment</a> ·
+  <a href="#api">API</a> ·
+  <a href="#project-structure">Project structure</a> ·
+  <a href="#template-notes">Template notes</a>
+</p>
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The GitHub repository is named **DECISISON**. Run the app from the `DECISION/` directory. The UI calls `http://localhost:3000`.
 
-## Expanding the Oxlint configuration
+<a id="features"></a>
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
-
-## The application
-
-The frontend in this repository is that Vite + React setup, built out as a workspace for writing down a choice, asking Gemini to analyze it, and keeping the result in Postgres. The GitHub repository is named **DECISISON**. Run the app from the `DECISION/` directory. `DECISION/frontend/README.md` repeats the Vite template notes above.
-
-This frontend depends on `@vitejs/plugin-react` (the Oxc plugin). `@vitejs/plugin-react-swc` is not installed. `DECISION/frontend/vite.config.js` registers the React plugin only, so the React Compiler stays off. `DECISION/frontend/.oxlintrc.json` enables the `react` and `oxc` plugins, with `react/rules-of-hooks` as an error and `react/only-export-components` as a warning (`allowConstantExport: true`).
-
-## Features
+## ✨ Features
 
 - **Overview.** Sidebar, top bar, and dashboard. The headline is “Make room for clear thinking.” “Overview” is the only enabled sidebar item. “My decisions” and “Insights” are disabled. The sidebar shows the avatar letter “Y” and the name “My workspace”. There is no sign-in.
 - **New decision.** “New decision” opens a dialog. The title is required; a whitespace-only title is ignored. Notes are optional. Submit is labeled “Analyze decision”.
@@ -36,7 +46,9 @@ The footer still says “Private by design · Stored in this browser”. Decisio
 
 The UI does not call `PUT /api/decisions/:id`, `POST /api/gemini/test`, or `GET /api/gemini/ping-ai`.
 
-## Tech stack
+<a id="tech-stack"></a>
+
+## 🧰 Tech stack
 
 Two independent npm packages. There is no root `package.json`, workspace, Docker setup, or test runner.
 
@@ -50,16 +62,20 @@ Two independent npm packages. There is no root `package.json`, workspace, Docker
 
 Lockfile pins include React 19.3.1, Vite 8.4.1, `@vitejs/plugin-react` 6.3.1, Oxlint 1.96.0, Express 5.3.0, `@google/genai` 3.7.0, `pg` 8.23.1, and nodemon 3.1.14.
 
-## Requirements
+<a id="requirements"></a>
+
+## 📋 Requirements
 
 - [Node.js](https://nodejs.org/) 22.12 or newer to run the API and the UI together. Vite 8 declares `^20.19.0 || >=22.12.0`. `@google/genai` declares `node >= 22`, and the server loads that package at startup.
 - npm.
 - `DATABASE_URL` for a Postgres database. The process exits if the variable is missing or `SELECT NOW()` fails, so the HTTP server does not start.
 - `GEMINI_API_KEY` for analysis, `/api/gemini/test`, and `/api/gemini/ping-ai`. Health and decision reads do not check this key until a Gemini call runs.
 
-## Install and run
+<a id="setup"></a>
 
-Use two terminals. The UI calls `http://localhost:3000`.
+## 🚀 Setup
+
+Use two terminals.
 
 **API**
 
@@ -101,27 +117,56 @@ npm run preview
 
 `npm run build` writes `DECISION/frontend/dist`. `npm run preview` serves that build. Express serves the API only.
 
-**Lint** (frontend only): `npm run lint` runs Oxlint.
+**Lint** (frontend only):
 
-## Configuration
+```bash
+cd DECISION/frontend
+npm run lint
+```
+
+`npm run lint` runs Oxlint.
+
+<a id="environment"></a>
+
+## 🔐 Environment
 
 The server loads environment variables with `dotenv`.
 
-| Variable | Role |
-| --- | --- |
-| `DATABASE_URL` | Postgres connection string for `new Pool({ connectionString })`. If it is unset, importing `database.js` throws `DATABASE_URL is missing in .env`. |
-| `GEMINI_API_KEY` | Key passed to `new GoogleGenAI({ apiKey })`. If it is unset when a Gemini function runs, that function throws `GEMINI_API_KEY is missing in .env`. |
-| `PORT` | HTTP port. Defaults to `3000`. |
+| Variable | Required | Role |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes, to boot | Postgres connection string for `new Pool({ connectionString })`. If it is unset, importing `database.js` throws `DATABASE_URL is missing in .env`. |
+| `GEMINI_API_KEY` | For Gemini routes | Key passed to `new GoogleGenAI({ apiKey })`. If it is unset when a Gemini function runs, that function throws `GEMINI_API_KEY is missing in .env`. |
+| `PORT` | No | HTTP port. Defaults to `3000`. |
 
 No `.env` file is in the current tree. `DECISION/.gitignore` ignores `.env`, `.env.local`, and `.env.*.local` under `DECISION/`. `DECISION/frontend/.gitignore` ignores those env files, plus `node_modules`, `dist`, logs, and editor files. Put `DATABASE_URL`, `GEMINI_API_KEY`, and `PORT` in `DECISION/backend/.env` locally. Do not commit that file.
 
+```bash
+# DECISION/backend/.env
+DATABASE_URL=postgres://USER:PASSWORD@HOST:5432/DATABASE
+GEMINI_API_KEY=your-gemini-api-key
+PORT=3000
+```
+
 The UI always uses `http://localhost:3000`. A different `PORT` leaves the top bar on “Local API unavailable” and the decision requests fail.
 
-## API
+<a id="api"></a>
+
+## 🔌 API
 
 Base URL with the default port: `http://localhost:3000`.
 
-CORS uses the `cors` package defaults, and `express.json()` is mounted. Routes are `/api/health`, `/api/gemini`, and `/api/decisions`.
+CORS uses the `cors` package defaults, and `express.json()` is mounted.
+
+| Method | Path | What it does | UI |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | Liveness JSON for the top bar | Yes |
+| `POST` | `/api/gemini/test` | Sends `prompt` to Gemini and returns the text | No |
+| `POST` | `/api/gemini/analyze` | Returns a structured decision analysis | Yes, before save |
+| `GET` | `/api/gemini/ping-ai` | Asks the model to reply `OK` | No |
+| `GET` | `/api/decisions` | Lists saved decisions, newest first | Yes, on load |
+| `POST` | `/api/decisions` | Inserts one decision | Yes, after analysis |
+| `DELETE` | `/api/decisions/:id` | Deletes one decision | Yes, after confirm |
+| `PUT` | `/api/decisions/:id` | Updates title and description only | No |
 
 ### `GET /api/health`
 
@@ -237,9 +282,11 @@ HTTP 500: `{ "success": false, "error": "Failed to update decision" }`.
 
 The current UI does not call this route.
 
-## Project structure
+<a id="project-structure"></a>
 
-```
+## 🗂️ Project structure
+
+```text
 .
 ├── README.md
 ├── DECISION/
@@ -284,7 +331,9 @@ The current UI does not call this route.
 
 Frontend `node_modules` is not in git. `DECISION/backend/node_modules` is. `public/icons.svg` and `src/assets/` are leftover Vite starter files; the current UI does not import them.
 
-## Scripts
+<a id="scripts"></a>
+
+## 📜 Scripts
 
 | Directory | Script | Command |
 | --- | --- | --- |
@@ -296,3 +345,24 @@ Frontend `node_modules` is not in git. `DECISION/backend/node_modules` is. `publ
 | `DECISION/frontend` | `lint` | `oxlint` |
 
 There is no test script and no CI workflow in the repository.
+
+<a id="template-notes"></a>
+
+## 🧱 Template notes
+
+`DECISION/frontend/README.md` repeats the Vite + React template notes below. This frontend depends on `@vitejs/plugin-react` (the Oxc plugin). `@vitejs/plugin-react-swc` is not installed. `DECISION/frontend/vite.config.js` registers the React plugin only, so the React Compiler stays off. `DECISION/frontend/.oxlintrc.json` enables the `react` and `oxc` plugins, with `react/rules-of-hooks` as an error and `react/only-export-components` as a warning (`allowConstantExport: true`).
+
+This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+
+Currently, two official plugins are available:
+
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+
+### React Compiler
+
+The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+
+### Expanding the Oxlint configuration
+
+If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
