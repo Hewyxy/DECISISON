@@ -581,13 +581,6 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
           )}
 
           <div className="recommendation-audio">
-            <button
-              type="button"
-              onClick={handleListenToRecommendation}
-              disabled={isGeneratingAudio}
-            >
-              {isGeneratingAudio ? "Generating voice..." : "Generate voice"}
-            </button>
 
             {audioError && (
               <p className="recommendation-audio-error">{audioError}</p>
