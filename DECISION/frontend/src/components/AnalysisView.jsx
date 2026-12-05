@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./AnalysisView.css";
 import Simulator from "./Simulator.jsx";
 
 export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
   const { analysis } = decision;
+  const [activeTab, setActiveTab] = useState("summary");
 
   const [status, setStatus] = useState(decision.status || "in_progress");
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
@@ -12,6 +13,11 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
   const [challenge, setChallenge] = useState(null);
   const [isChallenging, setIsChallenging] = useState(false);
   const [challengeError, setChallengeError] = useState("");
+
+  const [isGeneratingAudio, setIsGeneratingAudio] = useState(false);
+  const [audioUrl, setAudioUrl] = useState("");
+  const [audioError, setAudioError] = useState("");
+  const audioRef = useRef(null);
 
   const [recommendation, setRecommendation] = useState(
     decision.recommendation || null,
@@ -37,6 +43,69 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
     decision.recommendation,
     decision.status,
   ]);
+
+  useEffect(() => {
+    if (audioUrl && audioRef.current) {
+      audioRef.current.play().catch((error) => {
+        console.log("Browser blocked automatic audio playback:", error);
+      });
+    }
+  }, [audioUrl]);
+
+  async function handleListenToRecommendation(
+    recommendationToSpeak = recommendation,
+  ) {
+    if (!recommendationToSpeak) return;
+
+    try {
+      setIsGeneratingAudio(true);
+      setAudioError("");
+
+      const speechText = `
+        Alright, let's take a look at your decision.
+
+        After considering the information you've provided, here's what I would suggest.
+
+        ${recommendationToSpeak.recommendedOption}.
+
+        Here's why I think this could be the right direction.
+        ${recommendationToSpeak.rationale}
+        
+        Of course, this isn't a final answer. There may be things we haven't considered yet.
+
+        Ultimately, the decision is yours. I'm here to help you think it through.
+        `;
+
+      const response = await fetch(
+        "http://localhost:3000/api/elevenlabs/speak",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ text: speechText }),
+        },
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Audio generation failed.");
+      }
+
+      const audioBlob = await response.blob();
+      const newAudioUrl = URL.createObjectURL(audioBlob);
+
+      setAudioUrl((previousUrl) => {
+        if (previousUrl) URL.revokeObjectURL(previousUrl);
+        return newAudioUrl;
+      });
+    } catch (error) {
+      console.error("ElevenLabs error:", error);
+      setAudioError(error.message || "Could not generate audio.");
+    } finally {
+      setIsGeneratingAudio(false);
+    }
+  }
 
   async function handleGenerateRecommendation() {
     setIsGeneratingRecommendation(true);
@@ -85,6 +154,7 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
       }
 
       setRecommendation(savedData.decision.recommendation);
+      await handleListenToRecommendation(savedData.decision.recommendation);
       onDecisionUpdate?.(savedData.decision);
     } catch (error) {
       console.error("Recommendation failed:", error);
@@ -225,319 +295,376 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
         {statusError && <p className="status-error">{statusError}</p>}
       </section>
 
-      {/* Original context and clarification answers */}
-      <section className="context-section">
-        <span className="section-kicker">BEHIND THE DECISION</span>
-        <h2>Your Context</h2>
-        <p className="context-description">
-          The information you provided before the analysis.
-        </p>
-
-        <div className="context-original">
-          <span className="context-label">ORIGINAL DESCRIPTION</span>
-          <p>{decision.description || "No additional context was provided."}</p>
-        </div>
-
-        {clarification?.questions?.length > 0 ? (
-          <div className="context-questions">
-            <h3>Clarification answers</h3>
-
-            {clarification.questions.map((item, index) => (
-              <article className="context-question" key={item.id || index}>
-                <span className="context-question-number">
-                  QUESTION {String(index + 1).padStart(2, "0")}
-                </span>
-
-                <h4>{item.question}</h4>
-
-                {item.reason && <p className="context-reason">{item.reason}</p>}
-
-                <div className="context-answer">
-                  <span>YOUR ANSWER</span>
-                  <p>{item.answer?.trim() || "Not answered"}</p>
-                </div>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <p className="context-empty">
-            No clarification questions were recorded for this decision.
-          </p>
-        )}
-      </section>
-
-      <section className="analysis-summary">
-        <span className="section-kicker">THE BIG PICTURE</span>
-        <h2>Decision summary</h2>
-        <p>{analysis.summary}</p>
-      </section>
-
-      <div className="analysis-grid">
-        <section className="analysis-card">
-          <span className="section-kicker">01 / KEY FACTORS</span>
-          <h2>What matters</h2>
-          {analysis.factors.length > 0 ? (
-            <ul>
-              {analysis.factors.map((factor, index) => (
-                <li key={index}>{factor}</li>
-              ))}
-            </ul>
-          ) : (
-            <p>No factors identified.</p>
-          )}
-        </section>
-
-        <section className="analysis-card">
-          <span className="section-kicker">02 / POTENTIAL RISKS</span>
-          <h2>What could go wrong</h2>
-          {analysis.risks.length > 0 ? (
-            <ul>
-              {analysis.risks.map((risk, index) => (
-                <li key={index}>{risk}</li>
-              ))}
-            </ul>
-          ) : (
-            <p>No risks identified.</p>
-          )}
-        </section>
-
-        <section className="analysis-card">
-          <span className="section-kicker">03 / UNKNOWN VARIABLES</span>
-          <h2>What we don't know</h2>
-          {analysis.missingInformation.length > 0 ? (
-            <ul>
-              {analysis.missingInformation.map((item, index) => (
-                <li key={index}>{item}</li>
-              ))}
-            </ul>
-          ) : (
-            <p>No missing information identified.</p>
-          )}
-        </section>
-
-        <section className="analysis-card">
-          <span className="section-kicker">04 / CLARIFICATION</span>
-          <h2>Questions to consider</h2>
-          {analysis.questions.length > 0 ? (
-            <ul>
-              {analysis.questions.map((question, index) => (
-                <li key={index}>{question}</li>
-              ))}
-            </ul>
-          ) : (
-            <p>No additional questions.</p>
-          )}
-        </section>
-      </div>
-
-      <section className="analysis-next-step">
-        <span className="section-kicker">YOUR NEXT MOVE</span>
-        <h2>One practical next step</h2>
-        <p>{analysis.nextStep}</p>
-      </section>
-      <section className="recommendation-section">
-        <span className="section-kicker">AI DECISION INTELLIGENCE</span>
-        <h2>AI Recommendation</h2>
-
-        <p className="recommendation-intro">
-          Based on your situation, DECISION evaluates the available information
-          and suggests a reasonable course of action.
-        </p>
-
-        {!recommendation && (
+      <nav className="analysis-tabs" aria-label="Decision sections">
+        {[
+          ["summary", "Summary"],
+          ["recommendation", "Recommendation"],
+          ["challenge", "Challenge"],
+          ["simulator", "Simulator"],
+        ].map(([id, label]) => (
           <button
-            className="recommendation-button"
+            key={id}
             type="button"
-            onClick={handleGenerateRecommendation}
-            disabled={isGeneratingRecommendation}
+            className={activeTab === id ? "active" : ""}
+            aria-current={activeTab === id ? "page" : undefined}
+            onClick={() => setActiveTab(id)}
           >
-            {isGeneratingRecommendation
-              ? "Evaluating your decision..."
-              : "Generate Recommendation →"}
+            {label}
           </button>
-        )}
+        ))}
+      </nav>
 
-        {recommendationError && (
-          <p className="recommendation-error">{recommendationError}</p>
-        )}
+      {activeTab === "summary" && (
+        <>
+          {/* Original context and clarification answers */}
+          <details className="context-details">
+            <summary>View original context and answers</summary>
+            <section className="context-section">
+              <span className="section-kicker">BEHIND THE DECISION</span>
+              <h2>Your Context</h2>
+              <p className="context-description">
+                The information you provided before the analysis.
+              </p>
 
-        {isGeneratingRecommendation && (
-          <p className="recommendation-loading">
-            Evaluating your options, trade-offs and available information...
+              <div className="context-original">
+                <span className="context-label">ORIGINAL DESCRIPTION</span>
+                <p>
+                  {decision.description ||
+                    "No additional context was provided."}
+                </p>
+              </div>
+
+              {clarification?.questions?.length > 0 ? (
+                <div className="context-questions">
+                  <h3>Clarification answers</h3>
+
+                  {clarification.questions.map((item, index) => (
+                    <article
+                      className="context-question"
+                      key={item.id || index}
+                    >
+                      <span className="context-question-number">
+                        QUESTION {String(index + 1).padStart(2, "0")}
+                      </span>
+
+                      <h4>{item.question}</h4>
+
+                      {item.reason && (
+                        <p className="context-reason">{item.reason}</p>
+                      )}
+
+                      <div className="context-answer">
+                        <span>YOUR ANSWER</span>
+                        <p>{item.answer?.trim() || "Not answered"}</p>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <p className="context-empty">
+                  No clarification questions were recorded for this decision.
+                </p>
+              )}
+            </section>
+          </details>
+
+          <section className="analysis-summary">
+            <span className="section-kicker">THE BIG PICTURE</span>
+            <h2>Decision summary</h2>
+            <p>{analysis.summary}</p>
+          </section>
+
+          <div className="analysis-grid">
+            <section className="analysis-card">
+              <span className="section-kicker">01 / KEY FACTORS</span>
+              <h2>What matters</h2>
+              {analysis.factors.length > 0 ? (
+                <ul>
+                  {analysis.factors.map((factor, index) => (
+                    <li key={index}>{factor}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p>No factors identified.</p>
+              )}
+            </section>
+
+            <section className="analysis-card">
+              <span className="section-kicker">02 / POTENTIAL RISKS</span>
+              <h2>What could go wrong</h2>
+              {analysis.risks.length > 0 ? (
+                <ul>
+                  {analysis.risks.map((risk, index) => (
+                    <li key={index}>{risk}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p>No risks identified.</p>
+              )}
+            </section>
+
+            <section className="analysis-card">
+              <span className="section-kicker">03 / UNKNOWN VARIABLES</span>
+              <h2>What we don't know</h2>
+              {analysis.missingInformation.length > 0 ? (
+                <ul>
+                  {analysis.missingInformation.map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p>No missing information identified.</p>
+              )}
+            </section>
+
+            <section className="analysis-card">
+              <span className="section-kicker">04 / CLARIFICATION</span>
+              <h2>Questions to consider</h2>
+              {analysis.questions.length > 0 ? (
+                <ul>
+                  {analysis.questions.map((question, index) => (
+                    <li key={index}>{question}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p>No additional questions.</p>
+              )}
+            </section>
+          </div>
+
+          <section className="analysis-next-step">
+            <span className="section-kicker">YOUR NEXT MOVE</span>
+            <h2>One practical next step</h2>
+            <p>{analysis.nextStep}</p>
+          </section>
+        </>
+      )}
+
+      {activeTab === "recommendation" && (
+        <section className="recommendation-section">
+          <span className="section-kicker">AI DECISION INTELLIGENCE</span>
+          <h2>AI Recommendation</h2>
+
+          <p className="recommendation-intro">
+            Based on your situation, DECISION evaluates the available
+            information and suggests a reasonable course of action.
           </p>
-        )}
 
-        {recommendation && (
-          <div className="recommendation-results">
-            <div className="recommendation-main">
-              <span className="section-kicker">RECOMMENDED OPTION</span>
-              <h3>{recommendation.recommendedOption}</h3>
-              <p>{recommendation.rationale}</p>
-            </div>
-
-            <div className="recommendation-confidence">
-              <div>
-                <span className="section-kicker">CONFIDENCE LEVEL</span>
-                <h3>{recommendation.confidence}</h3>
-              </div>
-              <p>{recommendation.confidenceReason}</p>
-            </div>
-
-            <div className="recommendation-grid">
-              <div className="recommendation-card">
-                <span className="section-kicker">COUNTERARGUMENTS</span>
-                <h3>Why this might be wrong</h3>
-                {recommendation.counterarguments?.length > 0 ? (
-                  <ul>
-                    {recommendation.counterarguments.map((item, index) => (
-                      <li key={index}>{item}</li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p>No counterarguments identified.</p>
-                )}
-              </div>
-
-              <div className="recommendation-card">
-                <span className="section-kicker">
-                  WHAT COULD CHANGE THE RESULT
-                </span>
-                <h3>What might change our mind</h3>
-                {recommendation.whatCouldChangeRecommendation?.length > 0 ? (
-                  <ul>
-                    {recommendation.whatCouldChangeRecommendation.map(
-                      (item, index) => (
-                        <li key={index}>{item}</li>
-                      ),
-                    )}
-                  </ul>
-                ) : (
-                  <p>No additional factors identified.</p>
-                )}
-              </div>
-
-              <div className="recommendation-card">
-                <span className="section-kicker">MISSING INFORMATION</span>
-                <h3>What we still need to know</h3>
-                {recommendation.missingInformation?.length > 0 ? (
-                  <ul>
-                    {recommendation.missingInformation.map((item, index) => (
-                      <li key={index}>{item}</li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p>No major missing information identified.</p>
-                )}
-              </div>
-            </div>
-
+          {!recommendation && (
             <button
-              className="recommendation-button secondary"
+              className="recommendation-button"
               type="button"
               onClick={handleGenerateRecommendation}
               disabled={isGeneratingRecommendation}
             >
               {isGeneratingRecommendation
-                ? "Generating..."
-                : "Regenerate Recommendation ↻"}
+                ? "Evaluating your decision..."
+                : "Generate Recommendation →"}
             </button>
+          )}
+
+          {recommendationError && (
+            <p className="recommendation-error">{recommendationError}</p>
+          )}
+
+          {isGeneratingRecommendation && (
+            <p className="recommendation-loading">
+              Evaluating your options, trade-offs and available information...
+            </p>
+          )}
+
+          {recommendation && (
+            <div className="recommendation-results">
+              <div className="recommendation-main">
+                <span className="section-kicker">RECOMMENDED OPTION</span>
+                <h3>{recommendation.recommendedOption}</h3>
+                <p>{recommendation.rationale}</p>
+              </div>
+
+              <div className="recommendation-confidence">
+                <div>
+                  <span className="section-kicker">CONFIDENCE LEVEL</span>
+                  <h3>{recommendation.confidence}</h3>
+                </div>
+                <p>{recommendation.confidenceReason}</p>
+              </div>
+
+              <div className="recommendation-grid">
+                <div className="recommendation-card">
+                  <span className="section-kicker">COUNTERARGUMENTS</span>
+                  <h3>Why this might be wrong</h3>
+                  {recommendation.counterarguments?.length > 0 ? (
+                    <ul>
+                      {recommendation.counterarguments.map((item, index) => (
+                        <li key={index}>{item}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>No counterarguments identified.</p>
+                  )}
+                </div>
+
+                <div className="recommendation-card">
+                  <span className="section-kicker">
+                    WHAT COULD CHANGE THE RESULT
+                  </span>
+                  <h3>What might change our mind</h3>
+                  {recommendation.whatCouldChangeRecommendation?.length > 0 ? (
+                    <ul>
+                      {recommendation.whatCouldChangeRecommendation.map(
+                        (item, index) => (
+                          <li key={index}>{item}</li>
+                        ),
+                      )}
+                    </ul>
+                  ) : (
+                    <p>No additional factors identified.</p>
+                  )}
+                </div>
+
+                <div className="recommendation-card">
+                  <span className="section-kicker">MISSING INFORMATION</span>
+                  <h3>What we still need to know</h3>
+                  {recommendation.missingInformation?.length > 0 ? (
+                    <ul>
+                      {recommendation.missingInformation.map((item, index) => (
+                        <li key={index}>{item}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>No major missing information identified.</p>
+                  )}
+                </div>
+              </div>
+
+              <button
+                className="recommendation-button secondary"
+                type="button"
+                onClick={handleGenerateRecommendation}
+                disabled={isGeneratingRecommendation}
+              >
+                {isGeneratingRecommendation
+                  ? "Generating..."
+                  : "Regenerate Recommendation ↻"}
+              </button>
+            </div>
+          )}
+
+          <div className="recommendation-audio">
+            <button
+              type="button"
+              onClick={handleListenToRecommendation}
+              disabled={isGeneratingAudio}
+            >
+              {isGeneratingAudio ? "Generating voice..." : "Generate voice"}
+            </button>
+
+            {audioUrl && <audio ref={audioRef} controls src={audioUrl} />}
+
+            {audioError && (
+              <p className="recommendation-audio-error">{audioError}</p>
+            )}
           </div>
-        )}
-      </section>
-      <section className="challenge-section">
-        <span className="section-kicker">CHALLENGE YOUR THINKING</span>
-        <h2>What if you're missing something?</h2>
-        <p>
-          Let DECISION challenge your assumptions, uncover blind spots and
-          explore arguments against your current direction.
-        </p>
-
-        {!challenge && (
-          <button
-            className="challenge-button"
-            onClick={handleChallenge}
-            disabled={isChallenging}
-          >
-            {isChallenging
-              ? "Challenging your decision..."
-              : "Challenge My Decision →"}
-          </button>
-        )}
-
-        {challengeError && <p className="challenge-error">{challengeError}</p>}
-
-        {isChallenging && (
-          <p className="challenge-loading">
-            Examining your assumptions and looking for blind spots...
+        </section>
+      )}
+      {activeTab === "challenge" && (
+        <section className="challenge-section">
+          <span className="section-kicker">CHALLENGE YOUR THINKING</span>
+          <h2>What if you're missing something?</h2>
+          <p>
+            Let DECISION challenge your assumptions, uncover blind spots and
+            explore arguments against your current direction.
           </p>
-        )}
 
-        {challenge && (
-          <div className="challenge-results">
-            <div className="challenge-card">
-              <span className="section-kicker">CORE ASSUMPTION</span>
-              <h3>What you're assuming</h3>
-              <p>{challenge.coreAssumption}</p>
-            </div>
-
-            <div className="challenge-card">
-              <span className="section-kicker">BLIND SPOTS</span>
-              <h3>What you might be missing</h3>
-              <ul>
-                {challenge.blindSpots.map((item, index) => (
-                  <li key={index}>{item}</li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="challenge-card">
-              <span className="section-kicker">COUNTERARGUMENTS</span>
-              <h3>The other side of the story</h3>
-              <ul>
-                {challenge.counterArguments.map((item, index) => (
-                  <li key={index}>{item}</li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="challenge-card">
-              <span className="section-kicker">OVERLOOKED RISKS</span>
-              <h3>What could go wrong</h3>
-              <ul>
-                {challenge.overlookedRisks.map((item, index) => (
-                  <li key={index}>{item}</li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="challenge-card">
-              <span className="section-kicker">ALTERNATIVE PERSPECTIVE</span>
-              <h3>Look at it differently</h3>
-              <p>{challenge.alternativePerspective}</p>
-            </div>
-
-            <div className="challenge-card">
-              <span className="section-kicker">CHALLENGING QUESTIONS</span>
-              <h3>Questions worth asking</h3>
-              <ul>
-                {challenge.challengingQuestions.map((item, index) => (
-                  <li key={index}>{item}</li>
-                ))}
-              </ul>
-            </div>
-
+          {!challenge && (
             <button
               className="challenge-button"
               onClick={handleChallenge}
               disabled={isChallenging}
             >
-              Challenge Again ↻
+              {isChallenging
+                ? "Challenging your decision..."
+                : "Challenge My Decision →"}
             </button>
-          </div>
-        )}
-      </section>
+          )}
 
-      <Simulator decision={decision} />
+          {challengeError && (
+            <p className="challenge-error">{challengeError}</p>
+          )}
+
+          {isChallenging && (
+            <p className="challenge-loading">
+              Examining your assumptions and looking for blind spots...
+            </p>
+          )}
+
+          {challenge && (
+            <div className="challenge-results">
+              <div className="challenge-card">
+                <span className="section-kicker">CORE ASSUMPTION</span>
+                <h3>What you're assuming</h3>
+                <p>{challenge.coreAssumption}</p>
+              </div>
+
+              <div className="challenge-card">
+                <span className="section-kicker">BLIND SPOTS</span>
+                <h3>What you might be missing</h3>
+                <ul>
+                  {challenge.blindSpots.map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="challenge-card">
+                <span className="section-kicker">COUNTERARGUMENTS</span>
+                <h3>The other side of the story</h3>
+                <ul>
+                  {challenge.counterArguments.map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="challenge-card">
+                <span className="section-kicker">OVERLOOKED RISKS</span>
+                <h3>What could go wrong</h3>
+                <ul>
+                  {challenge.overlookedRisks.map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="challenge-card">
+                <span className="section-kicker">ALTERNATIVE PERSPECTIVE</span>
+                <h3>Look at it differently</h3>
+                <p>{challenge.alternativePerspective}</p>
+              </div>
+
+              <div className="challenge-card">
+                <span className="section-kicker">CHALLENGING QUESTIONS</span>
+                <h3>Questions worth asking</h3>
+                <ul>
+                  {challenge.challengingQuestions.map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <button
+                className="challenge-button"
+                onClick={handleChallenge}
+                disabled={isChallenging}
+              >
+                Challenge Again ↻
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {activeTab === "simulator" && <Simulator decision={decision} />}
 
       <p className="analysis-disclaimer">
         DECISION helps you think through your options. The final choice is

@@ -418,3 +418,90 @@
     flex-direction: column;
   }
 }
+
+.recommendation-audio {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 24px;
+}
+
+.recommendation-audio button {
+  padding: 11px 18px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.recommendation-audio button:hover:not(:disabled) {
+  background: rgba(209, 177, 125, 0.1);
+}
+
+.recommendation-audio button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.recommendation-audio audio {
+  width: 100%;
+  max-width: 420px;
+}
+
+.recommendation-audio-error {
+  color: #e57373;
+  font-size: 13px;
+}
+.analysis-tabs {
+  display: flex;
+  gap: 8px;
+  margin: -18px 0 28px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+}
+
+.analysis-tabs button {
+  flex: 0 0 auto;
+  padding: 10px 14px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.analysis-tabs button:hover,
+.analysis-tabs button.active {
+  color: var(--text-primary);
+  background: var(--sheet);
+}
+
+.analysis-tabs button.active {
+  border-color: var(--line);
+}
+
+.analysis-page > [class$="-section"] {
+  margin-top: 24px;
+}
+
+.context-details {
+  margin-bottom: 20px;
+}
+
+.context-details > summary {
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.context-details[open] > summary {
+  margin-bottom: 12px;
+}
