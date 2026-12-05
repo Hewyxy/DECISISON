@@ -8,6 +8,7 @@
   padding: 20px;
   background: rgba(5,6,6,.76);
   backdrop-filter: blur(8px);
+  animation: fade-in 180ms ease-out both;
 }
 
 /* Modal panel */
@@ -19,6 +20,7 @@
   background: #1c1e1b;
   color: var(--text-primary);
   box-shadow: 0 28px 90px #0009;
+  animation: fade-in-up 220ms ease-out both;
 }
 
 /* Modal header */

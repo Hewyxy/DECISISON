@@ -8,6 +8,7 @@
   padding: 24px;
   background: rgba(0, 0, 0, 0.75);
   backdrop-filter: blur(8px);
+  animation: fade-in 180ms ease-out both;
 }
 
 .clarification-modal {
@@ -19,6 +20,7 @@
   border: 1px solid var(--border-color, #373934);
   border-radius: 14px;
   background: #1c1e1b;
+  animation: fade-in-up 220ms ease-out both;
 }
 
 .clarification-header {
