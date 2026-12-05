@@ -19,4 +19,11 @@ export async function initializeDatabase() {
 `);
 
   console.log("Challenge column is ready!");
+
+  await pool.query(`
+  ALTER TABLE decisions
+  ADD COLUMN IF NOT EXISTS simulator JSONB;
+`);
+
+  console.log("Simulator column is ready!");
 }

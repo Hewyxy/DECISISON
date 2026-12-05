@@ -12,6 +12,8 @@ router.get("/", async (_request, response) => {
         id,
         title,
         description,
+        challenge,
+        simulator,
         analysis,
         status,
         created_at AS "createdAt"
@@ -55,6 +57,7 @@ router.post("/", async (request, response) => {
           title,
           description,
           challenge,
+          simulator,
           analysis,
           status,
           created_at AS "createdAt"
@@ -130,6 +133,7 @@ router.put("/:id", async (request, response) => {
           title,
           description,
           challenge,
+          simulator,
           analysis,
           status,
           created_at AS "createdAt"
@@ -178,6 +182,7 @@ router.put("/:id/challenge", async (request, response) => {
         WHERE id = $2
         RETURNING
           id,
+          simulator,
           challenge
       `,
       [JSON.stringify(challenge), request.params.id],
@@ -200,6 +205,54 @@ router.put("/:id/challenge", async (request, response) => {
     response.status(500).json({
       success: false,
       error: "Failed to save challenge",
+    });
+  }
+});
+
+// PUT /api/decisions/:id/simulator
+// Save simulator configuration
+router.put("/:id/simulator", async (request, response) => {
+  try {
+    const { simulator } = request.body;
+
+    if (
+      !simulator ||
+      typeof simulator !== "object" ||
+      Array.isArray(simulator)
+    ) {
+      return response.status(400).json({
+        success: false,
+        error: "Valid simulator data is required",
+      });
+    }
+
+    const result = await pool.query(
+      `
+        UPDATE decisions
+        SET simulator = $1
+        WHERE id = $2
+        RETURNING id, simulator
+      `,
+      [JSON.stringify(simulator), request.params.id],
+    );
+
+    if (result.rowCount === 0) {
+      return response.status(404).json({
+        success: false,
+        error: "Decision not found",
+      });
+    }
+
+    response.json({
+      success: true,
+      simulator: result.rows[0].simulator,
+    });
+  } catch (error) {
+    console.error("Failed to save simulator:", error);
+
+    response.status(500).json({
+      success: false,
+      error: "Failed to save simulator",
     });
   }
 });
