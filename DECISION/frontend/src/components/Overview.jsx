@@ -118,7 +118,9 @@ export default function Overview({ decisions, onCreate, onSelectDecision }) {
                     <i className="stat-dot open-dot" />
                     In progress
                   </span>
-                  <time>{decision.createdAt}</time>
+                  <time>
+                    {new Date(decision.createdAt).toLocaleDateString()}
+                  </time>
                 </div>
               </article>
             ))}
@@ -135,4 +137,3 @@ export default function Overview({ decisions, onCreate, onSelectDecision }) {
     </div>
   );
 }
-

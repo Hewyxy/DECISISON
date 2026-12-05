@@ -61,11 +61,7 @@ export default function DecisionModal({
             disabled={isAnalyzing}
           />
 
-          {error && (
-            <p className="modal-error">
-              {error}
-            </p>
-          )}
+          {error && <p className="modal-error">{error}</p>}
 
           <div className="modal-actions">
             <button

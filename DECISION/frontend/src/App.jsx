@@ -31,6 +31,25 @@ export default function App() {
       .catch(() => setServerStatus("disconnected"));
   }, []);
 
+  useEffect(() => {
+    async function loadDecisions() {
+      try {
+        const response = await fetch("http://localhost:3000/api/decisions");
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(data.error || "Failed to load decisions");
+        }
+
+        setDecisions(data.decisions);
+      } catch (error) {
+        console.error("Failed to load decisions:", error);
+      }
+    }
+
+    loadDecisions();
+  }, []);
+
   async function handleCreateDecision(event) {
     event.preventDefault();
 
@@ -47,21 +66,18 @@ export default function App() {
     };
 
     try {
-      const response = await fetch(
-        "http://localhost:3000/api/gemini/analyze",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            description: `Decision: ${newDecision.title}
+      const response = await fetch("http://localhost:3000/api/gemini/analyze", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          description: `Decision: ${newDecision.title}
 
 Additional context:
 ${newDecision.description || "No additional context provided."}`,
-          }),
-        }
-      );
+        }),
+      });
 
       const data = await response.json();
 
@@ -69,15 +85,26 @@ ${newDecision.description || "No additional context provided."}`,
         throw new Error(data.error || "Failed to analyze decision.");
       }
 
-      const completedDecision = {
-        ...newDecision,
-        analysis: data.analysis,
-      };
+      const saveResponse = await fetch("http://localhost:3000/api/decisions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          ...newDecision,
+          analysis: data.analysis,
+        }),
+      });
 
-      setDecisions((previous) => [
-        completedDecision,
-        ...previous,
-      ]);
+      const savedData = await saveResponse.json();
+
+      if (!saveResponse.ok || !savedData.success) {
+        throw new Error(savedData.error || "Failed to save decision.");
+      }
+
+      const completedDecision = savedData.decision;
+
+      setDecisions((previous) => [completedDecision, ...previous]);
 
       setActiveDecision(completedDecision);
       setShowModal(false);
@@ -110,10 +137,7 @@ ${newDecision.description || "No additional context provided."}`,
         <Topbar status={serverStatus} />
 
         {activeDecision ? (
-          <AnalysisView
-            decision={activeDecision}
-            onBack={returnToOverview}
-          />
+          <AnalysisView decision={activeDecision} onBack={returnToOverview} />
         ) : (
           <Overview
             decisions={decisions}
