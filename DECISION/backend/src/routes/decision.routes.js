@@ -12,6 +12,7 @@ router.get("/", async (_request, response) => {
         id,
         title,
         description,
+        clarification,
         challenge,
         simulator,
         analysis,
@@ -39,7 +40,7 @@ router.get("/", async (_request, response) => {
 // Save a new decision
 router.post("/", async (request, response) => {
   try {
-    const { id, title, description, analysis } = request.body;
+    const { id, title, description, analysis, clarification } = request.body;
 
     if (!id || !title?.trim() || !analysis) {
       return response.status(400).json({
@@ -50,19 +51,32 @@ router.post("/", async (request, response) => {
 
     const result = await pool.query(
       `
-        INSERT INTO decisions (id, title, description, analysis)
-        VALUES ($1, $2, $3, $4)
+        INSERT INTO decisions (
+          id,
+          title,
+          description,
+          clarification,
+          analysis
+        )
+        VALUES ($1, $2, $3, $4, $5)
         RETURNING
           id,
           title,
           description,
+          clarification,
           challenge,
           simulator,
           analysis,
           status,
           created_at AS "createdAt"
       `,
-      [id, title.trim(), description?.trim() || "", analysis],
+      [
+        id,
+        title.trim(),
+        description?.trim() || "",
+        clarification ? JSON.stringify(clarification) : null,
+        analysis,
+      ],
     );
 
     response.status(201).json({
@@ -132,6 +146,7 @@ router.put("/:id", async (request, response) => {
           id,
           title,
           description,
+          clarification,
           challenge,
           simulator,
           analysis,
@@ -168,7 +183,11 @@ router.put("/:id/challenge", async (request, response) => {
   try {
     const { challenge } = request.body;
 
-    if (!challenge || typeof challenge !== "object") {
+    if (
+      !challenge ||
+      typeof challenge !== "object" ||
+      Array.isArray(challenge)
+    ) {
       return response.status(400).json({
         success: false,
         error: "Valid challenge data is required",
@@ -180,10 +199,7 @@ router.put("/:id/challenge", async (request, response) => {
         UPDATE decisions
         SET challenge = $1
         WHERE id = $2
-        RETURNING
-          id,
-          simulator,
-          challenge
+        RETURNING id, simulator, challenge
       `,
       [JSON.stringify(challenge), request.params.id],
     );

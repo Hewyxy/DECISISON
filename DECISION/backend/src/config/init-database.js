@@ -13,17 +13,25 @@ export async function initializeDatabase() {
   `);
 
   console.log("Decisions table is ready!");
+
   await pool.query(`
-  ALTER TABLE decisions
-  ADD COLUMN IF NOT EXISTS challenge JSONB;
-`);
+    ALTER TABLE decisions
+    ADD COLUMN IF NOT EXISTS challenge JSONB;
+  `);
 
   console.log("Challenge column is ready!");
 
   await pool.query(`
-  ALTER TABLE decisions
-  ADD COLUMN IF NOT EXISTS simulator JSONB;
-`);
+    ALTER TABLE decisions
+    ADD COLUMN IF NOT EXISTS simulator JSONB;
+  `);
 
   console.log("Simulator column is ready!");
+
+  await pool.query(`
+    ALTER TABLE decisions
+    ADD COLUMN IF NOT EXISTS clarification JSONB;
+  `);
+
+  console.log("Clarification column is ready!");
 }

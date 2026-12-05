@@ -3,23 +3,40 @@ import Sidebar from "./components/Sidebar.jsx";
 import Topbar from "./components/Topbar.jsx";
 import Overview from "./components/Overview.jsx";
 import DecisionModal from "./components/DecisionModal.jsx";
+import ClarificationModal from "./components/ClarificationModal.jsx";
 import AnalysisView from "./components/AnalysisView.jsx";
 import "./App.css";
 
 export default function App() {
   const [serverStatus, setServerStatus] = useState("checking");
   const [decisions, setDecisions] = useState([]);
+
   const [showModal, setShowModal] = useState(false);
+  const [showClarification, setShowClarification] = useState(false);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
 
+  const [clarification, setClarification] = useState(null);
+  const [answers, setAnswers] = useState({});
+
   const [activeDecision, setActiveDecision] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [loadingMessage, setLoadingMessage] = useState("");
   const [analysisError, setAnalysisError] = useState("");
 
   const [editingDecision, setEditingDecision] = useState(null);
 
+  // Open the form for creating a new decision
+  function openCreateModal() {
+    setEditingDecision(null);
+    setTitle("");
+    setDescription("");
+    setAnalysisError("");
+    setShowModal(true);
+  }
+
+  // Open the form for editing an existing decision
   function handleEditDecision(decision) {
     setEditingDecision(decision);
     setTitle(decision.title);
@@ -28,12 +45,14 @@ export default function App() {
     setAnalysisError("");
   }
 
+  // Update an existing decision
   async function handleUpdateDecision(event) {
     event.preventDefault();
 
     if (!editingDecision || !title.trim()) return;
 
     setIsAnalyzing(true);
+    setLoadingMessage("Saving your changes...");
     setAnalysisError("");
 
     try {
@@ -78,9 +97,11 @@ export default function App() {
       setAnalysisError(error.message);
     } finally {
       setIsAnalyzing(false);
+      setLoadingMessage("");
     }
   }
 
+  // Check backend connection
   useEffect(() => {
     fetch("http://localhost:3000/api/health")
       .then((response) => {
@@ -94,6 +115,7 @@ export default function App() {
       .catch(() => setServerStatus("disconnected"));
   }, []);
 
+  // Load saved decisions
   useEffect(() => {
     async function loadDecisions() {
       try {
@@ -113,34 +135,118 @@ export default function App() {
     loadDecisions();
   }, []);
 
-  async function handleCreateDecision(event) {
+  // Step 1: Ask Gemini to generate clarification questions
+  async function handleStartClarification(event) {
     event.preventDefault();
 
     if (!title.trim()) return;
 
     setIsAnalyzing(true);
+    setLoadingMessage("Understanding your situation...");
     setAnalysisError("");
 
-    const newDecision = {
-      id: crypto.randomUUID(),
-      title: title.trim(),
-      description: description.trim(),
-      createdAt: new Date().toLocaleDateString(),
-    };
-
     try {
-      const response = await fetch("http://localhost:3000/api/gemini/analyze", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          description: `Decision: ${newDecision.title}
+      const initialContext = `Decision: ${title.trim()}
 
 Additional context:
-${newDecision.description || "No additional context provided."}`,
-        }),
+${description.trim() || "No additional context provided."}`;
+
+      const response = await fetch(
+        "http://localhost:3000/api/gemini/clarify",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            description: initialContext,
+          }),
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.error || "Failed to generate clarification questions.",
+        );
+      }
+
+      if (!Array.isArray(data.clarification?.questions)) {
+        throw new Error("Gemini returned an invalid clarification response.");
+      }
+
+      setClarification(data.clarification);
+
+      const initialAnswers = {};
+
+      data.clarification.questions.forEach((question) => {
+        initialAnswers[question.id] = "";
       });
+
+      setAnswers(initialAnswers);
+      setShowModal(false);
+      setShowClarification(true);
+    } catch (error) {
+      console.error("Clarification generation failed:", error);
+      setAnalysisError(error.message);
+    } finally {
+      setIsAnalyzing(false);
+      setLoadingMessage("");
+    }
+  }
+
+  // Step 2: Analyze the decision using the user's answers
+  async function handleCompleteDecision(event) {
+    event.preventDefault();
+
+    if (!clarification) return;
+
+    setIsAnalyzing(true);
+    setLoadingMessage("Analyzing your decision...");
+    setAnalysisError("");
+
+    const completedClarification = {
+      introduction: clarification.introduction,
+      questions: clarification.questions.map((question) => ({
+        ...question,
+        answer: (answers[question.id] || "").trim(),
+      })),
+    };
+
+    const clarificationContext = completedClarification.questions
+      .map((question, index) => {
+        return `Question ${index + 1}: ${question.question}
+Answer: ${question.answer || "Not provided — this information is unknown."}`;
+      })
+      .join("\n\n");
+
+    const fullContext = `Decision: ${title.trim()}
+
+Initial context:
+${description.trim() || "No additional context provided."}
+
+Clarification questions and answers:
+${clarificationContext || "No clarification questions were generated."}
+
+IMPORTANT:
+Treat unanswered questions as unknown information.
+Do not invent answers or make assumptions about missing details.`;
+
+    try {
+      // Ask Gemini for the full analysis
+      const response = await fetch(
+        "http://localhost:3000/api/gemini/analyze",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            description: fullContext,
+          }),
+        },
+      );
 
       const data = await response.json();
 
@@ -148,16 +254,27 @@ ${newDecision.description || "No additional context provided."}`,
         throw new Error(data.error || "Failed to analyze decision.");
       }
 
-      const saveResponse = await fetch("http://localhost:3000/api/decisions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      const newDecision = {
+        id: crypto.randomUUID(),
+        title: title.trim(),
+        description: description.trim(),
+      };
+
+      // Save the analysis and clarification answers in the database
+      const saveResponse = await fetch(
+        "http://localhost:3000/api/decisions",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            ...newDecision,
+            analysis: data.analysis,
+            clarification: completedClarification,
+          }),
         },
-        body: JSON.stringify({
-          ...newDecision,
-          analysis: data.analysis,
-        }),
-      });
+      );
 
       const savedData = await saveResponse.json();
 
@@ -168,23 +285,38 @@ ${newDecision.description || "No additional context provided."}`,
       const completedDecision = savedData.decision;
 
       setDecisions((previous) => [completedDecision, ...previous]);
-
       setActiveDecision(completedDecision);
-      setShowModal(false);
+
+      setShowClarification(false);
+      setClarification(null);
+      setAnswers({});
       setTitle("");
       setDescription("");
+      setEditingDecision(null);
     } catch (error) {
       console.error("Decision analysis failed:", error);
       setAnalysisError(error.message);
     } finally {
       setIsAnalyzing(false);
+      setLoadingMessage("");
     }
   }
 
+  // Return to the initial decision form
+  function returnToDecisionForm() {
+    setShowClarification(false);
+    setShowModal(true);
+    setAnalysisError("");
+  }
+
+  // Close all creation dialogs
   function closeModal() {
     setShowModal(false);
+    setShowClarification(false);
     setTitle("");
     setDescription("");
+    setClarification(null);
+    setAnswers({});
     setAnalysisError("");
     setEditingDecision(null);
   }
@@ -193,6 +325,7 @@ ${newDecision.description || "No additional context provided."}`,
     setActiveDecision(null);
   }
 
+  // Delete a decision
   async function handleDeleteDecision(id) {
     const confirmed = window.confirm(
       "Are you sure you want to delete this decision?",
@@ -226,6 +359,7 @@ ${newDecision.description || "No additional context provided."}`,
       alert(error.message);
     }
   }
+
   return (
     <div className="app">
       <Sidebar />
@@ -234,11 +368,14 @@ ${newDecision.description || "No additional context provided."}`,
         <Topbar status={serverStatus} />
 
         {activeDecision ? (
-          <AnalysisView decision={activeDecision} onBack={returnToOverview} />
+          <AnalysisView
+            decision={activeDecision}
+            onBack={returnToOverview}
+          />
         ) : (
           <Overview
             decisions={decisions}
-            onCreate={() => setShowModal(true)}
+            onCreate={openCreateModal}
             onSelectDecision={setActiveDecision}
             onDeleteDecision={handleDeleteDecision}
             onEditDecision={handleEditDecision}
@@ -254,8 +391,23 @@ ${newDecision.description || "No additional context provided."}`,
           setDescription={setDescription}
           onClose={closeModal}
           onSubmit={
-            editingDecision ? handleUpdateDecision : handleCreateDecision
+            editingDecision
+              ? handleUpdateDecision
+              : handleStartClarification
           }
+          isEditing={Boolean(editingDecision)}
+          isAnalyzing={isAnalyzing}
+          error={analysisError}
+        />
+      )}
+
+      {showClarification && clarification && (
+        <ClarificationModal
+          clarification={clarification}
+          answers={answers}
+          setAnswers={setAnswers}
+          onSubmit={handleCompleteDecision}
+          onClose={returnToDecisionForm}
           isAnalyzing={isAnalyzing}
           error={analysisError}
         />
@@ -265,8 +417,11 @@ ${newDecision.description || "No additional context provided."}`,
         <div className="analysis-loading">
           <div className="analysis-loading-content">
             <span className="section-kicker">DECISION ENGINE</span>
-            <h2>Thinking through your decision...</h2>
-            <p>Identifying factors, risks and unanswered questions.</p>
+            <h2>{loadingMessage || "Working on your decision..."}</h2>
+            <p>
+              DECISION is processing your information. This may take a
+              moment.
+            </p>
           </div>
         </div>
       )}

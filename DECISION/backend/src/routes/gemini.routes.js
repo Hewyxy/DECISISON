@@ -2,6 +2,7 @@ import { Router } from "express";
 import { generateText } from "../services/gemini.service.js";
 import { analyzeDecision } from "../services/decision-analyzer.service.js";
 import { challengeDecision } from "../services/decision-challenge.service.js";
+import { generateClarifyingQuestions } from "../services/decision-clarification.service.js";
 
 const router = Router();
 
@@ -59,6 +60,43 @@ router.post("/analyze", async (request, response) => {
     response.status(500).json({
       success: false,
       error: error.message
+    });
+  }
+});
+
+router.post("/clarify", async (request, response) => {
+  try {
+    const { description } = request.body;
+
+    if (
+      !description ||
+      typeof description !== "string" ||
+      !description.trim()
+    ) {
+      return response.status(400).json({
+        success: false,
+        error: "Decision description is required.",
+      });
+    }
+
+    console.log("Generating clarification questions...");
+
+    const clarification = await generateClarifyingQuestions(
+      description.trim()
+    );
+
+    console.log("Clarification questions generated!");
+
+    response.json({
+      success: true,
+      clarification,
+    });
+  } catch (error) {
+    console.error("Decision clarification failed:", error);
+
+    response.status(500).json({
+      success: false,
+      error: "Failed to generate clarification questions.",
     });
   }
 });

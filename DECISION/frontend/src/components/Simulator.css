@@ -1,0 +1,270 @@
+.simulator-section {
+  margin-top: 32px;
+  padding: 32px;
+  background: #1c1e1b;
+  border: 1px solid #373934;
+  border-radius: 10px;
+  color: var(--text-primary);
+}
+
+.simulator-section > h2 {
+  margin: 12px 0;
+  font-family: var(--serif);
+  font-size: 29px;
+  font-weight: 400;
+}
+
+.simulator-description {
+  max-width: 650px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.simulator-add-form,
+.simulator-empty,
+.simulator-factor,
+.simulator-results {
+  padding: 24px;
+  background: #151715;
+  border: 1px solid #373934;
+  border-radius: 8px;
+}
+
+.simulator-add-form {
+  margin-top: 26px;
+}
+
+.simulator-add-form h3,
+.simulator-factors-header h3,
+.simulator-results h3 {
+  margin: 0 0 20px;
+  font-family: var(--serif);
+  font-size: 21px;
+  font-weight: 400;
+}
+
+.simulator-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.simulator-form-grid label,
+.simulator-value-input {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.simulator-form-grid input,
+.simulator-form-grid select,
+.simulator-value-input input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #373934;
+  border-radius: 5px;
+  outline: none;
+  background: #1c1e1b;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+}
+
+.simulator-form-grid input:focus,
+.simulator-form-grid select:focus,
+.simulator-value-input input:focus {
+  border-color: var(--accent);
+}
+
+.simulator-secondary-button,
+.simulator-save-button {
+  margin-top: 20px;
+  padding: 12px 18px;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  background: var(--accent);
+  color: #151612;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  cursor: pointer;
+  transition: all .2s ease;
+}
+
+.simulator-secondary-button:hover,
+.simulator-save-button:hover {
+  background: transparent;
+  color: var(--accent);
+}
+
+.simulator-factors {
+  margin-top: 30px;
+}
+
+.simulator-factors-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.simulator-text-button,
+.simulator-remove-button {
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.simulator-text-button {
+  font-size: 11px;
+}
+
+.simulator-text-button:hover,
+.simulator-remove-button:hover {
+  color: var(--accent);
+}
+
+.simulator-factor {
+  margin-bottom: 12px;
+}
+
+.simulator-factor-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.simulator-factor-heading h4 {
+  margin: 0 0 6px;
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 400;
+}
+
+.simulator-factor-heading span {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.simulator-remove-button {
+  font-size: 23px;
+  line-height: 1;
+}
+
+.simulator-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 22px 0;
+}
+
+.simulator-values > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 14px;
+  background: #1c1e1b;
+  border-radius: 5px;
+}
+
+.simulator-values span {
+  color: var(--text-secondary);
+  font-size: 9px;
+  letter-spacing: .08em;
+}
+
+.simulator-values strong {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.simulator-value-input {
+  max-width: 300px;
+}
+
+.simulator-factor-impact {
+  margin: 12px 0 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.simulator-empty {
+  margin-top: 24px;
+}
+
+.simulator-empty h3 {
+  margin-top: 0;
+  font-family: var(--serif);
+  font-weight: 400;
+}
+
+.simulator-empty p,
+.simulator-results p {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.simulator-results {
+  margin-top: 24px;
+}
+
+.simulator-results h3 {
+  margin: 12px 0;
+}
+
+.simulator-score {
+  display: block;
+  margin: 12px 0;
+  font-family: var(--serif);
+  font-size: clamp(34px, 6vw, 48px);
+  font-weight: 400;
+}
+
+.simulator-score.positive {
+  color: #9cae8a;
+}
+
+.simulator-score.negative {
+  color: #c98275;
+}
+
+.simulator-disclaimer {
+  margin-top: 18px;
+  font-size: 10px !important;
+}
+
+.simulator-save-button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.simulator-success {
+  color: #9cae8a !important;
+  font-size: 12px;
+}
+
+.simulator-error {
+  margin-top: 16px;
+  color: #c98275 !important;
+  font-size: 12px;
+}
+
+@media (max-width: 700px) {
+  .simulator-section {
+    padding: 22px;
+  }
+
+  .simulator-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .simulator-values {
+    grid-template-columns: 1fr;
+  }
+}

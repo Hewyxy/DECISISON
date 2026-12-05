@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import "./AnalysisView.css";
+import Simulator from "./Simulator.jsx";
 
 export default function AnalysisView({ decision, onBack }) {
   const { analysis } = decision;
@@ -243,7 +244,7 @@ export default function AnalysisView({ decision, onBack }) {
           </div>
         )}
       </section>
-
+      <Simulator decision={decision} />
       <p className="analysis-disclaimer">
         DECISION helps you think through your options. The final choice is
         yours.
