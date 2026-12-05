@@ -355,6 +355,68 @@ Do not invent answers or make assumptions about missing details.`;
       alert(error.message);
     }
   }
+  const completedCount = decisions.filter(
+    (item) => item.status === "completed",
+  ).length;
+
+  const inProgressCount = decisions.length - completedCount;
+
+  const completionRate =
+    decisions.length > 0
+      ? Math.round((completedCount / decisions.length) * 100)
+      : 0;
+
+  const recommendationCount = decisions.filter(
+    (item) => item.recommendation,
+  ).length;
+
+  // Count recurring factors
+  const factorCounts = new Map();
+
+  decisions.forEach((decision) => {
+    const factors = decision.analysis?.factors || [];
+
+    factors.forEach((factor) => {
+      const key = factor.trim().toLowerCase();
+
+      if (!key) return;
+
+      const existing = factorCounts.get(key);
+
+      factorCounts.set(key, {
+        name: existing?.name || factor.trim(),
+        count: (existing?.count || 0) + 1,
+      });
+    });
+  });
+
+  const commonFactors = [...factorCounts.values()]
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
+
+  // Count recurring risks
+  const riskCounts = new Map();
+
+  decisions.forEach((decision) => {
+    const risks = decision.analysis?.risks || [];
+
+    risks.forEach((risk) => {
+      const key = risk.trim().toLowerCase();
+
+      if (!key) return;
+
+      const existing = riskCounts.get(key);
+
+      riskCounts.set(key, {
+        name: existing?.name || risk.trim(),
+        count: (existing?.count || 0) + 1,
+      });
+    });
+  });
+
+  const recurringRisks = [...riskCounts.values()]
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
   const filteredDecisions = decisions.filter((decision) => {
     const search = decisionSearch.toLowerCase();
 
@@ -395,7 +457,11 @@ Do not invent answers or make assumptions about missing details.`;
         <Topbar status={serverStatus} />
 
         {activeDecision ? (
-          <AnalysisView decision={activeDecision} onBack={returnToOverview} onDecisionUpdate={handleDecisionUpdate} />
+          <AnalysisView
+            decision={activeDecision}
+            onBack={returnToOverview}
+            onDecisionUpdate={handleDecisionUpdate}
+          />
         ) : activePage === "overview" ? (
           <Overview
             decisions={decisions}
@@ -480,11 +546,12 @@ Do not invent answers or make assumptions about missing details.`;
             </div>
           </section>
         ) : (
-          <section className="page-content">
+          <section className="page-content insights-page">
             <span className="section-kicker">YOUR PROGRESS</span>
             <h1>Insights.</h1>
             <p>A closer look at your decision-making activity.</p>
 
+            {/* Main statistics */}
             <div className="insights-grid">
               <div className="insight-card">
                 <span>Total decisions</span>
@@ -493,24 +560,111 @@ Do not invent answers or make assumptions about missing details.`;
 
               <div className="insight-card">
                 <span>Completed</span>
-                <strong>
-                  {
-                    decisions.filter((item) => item.status === "completed")
-                      .length
-                  }
-                </strong>
+                <strong>{completedCount}</strong>
               </div>
 
               <div className="insight-card">
                 <span>In progress</span>
-                <strong>
-                  {
-                    decisions.filter((item) => item.status !== "completed")
-                      .length
-                  }
-                </strong>
+                <strong>{inProgressCount}</strong>
+              </div>
+
+              <div className="insight-card">
+                <span>AI recommendations</span>
+                <strong>{recommendationCount}</strong>
               </div>
             </div>
+
+            {/* Completion rate */}
+            <section className="insight-panel">
+              <div className="insight-panel-heading">
+                <div>
+                  <span className="section-kicker">WORKSPACE PROGRESS</span>
+                  <h2>Completion rate</h2>
+                </div>
+
+                <strong>{completionRate}%</strong>
+              </div>
+
+              <div className="insight-progress-track">
+                <div
+                  className="insight-progress-fill"
+                  style={{ width: `${completionRate}%` }}
+                />
+              </div>
+
+              <p>
+                {completedCount} of {decisions.length} decisions completed.
+              </p>
+            </section>
+
+            {/* Common factors */}
+            <div className="insight-analysis-grid">
+              <section className="insight-panel">
+                <span className="section-kicker">RECURRING PATTERNS</span>
+                <h2>Common factors</h2>
+
+                {commonFactors.length > 0 ? (
+                  <div className="insight-ranking">
+                    {commonFactors.map((factor, index) => (
+                      <div className="insight-ranking-item" key={factor.name}>
+                        <span className="insight-ranking-number">
+                          {String(index + 1).padStart(2, "0")}
+                        </span>
+
+                        <span className="insight-ranking-name">
+                          {factor.name}
+                        </span>
+
+                        <span className="insight-ranking-count">
+                          {factor.count}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="insight-empty">
+                    No factors available yet. Analyze a decision to see
+                    patterns.
+                  </p>
+                )}
+              </section>
+
+              {/* Recurring risks */}
+              <section className="insight-panel">
+                <span className="section-kicker">POTENTIAL CHALLENGES</span>
+                <h2>Recurring risks</h2>
+
+                {recurringRisks.length > 0 ? (
+                  <div className="insight-ranking">
+                    {recurringRisks.map((risk, index) => (
+                      <div className="insight-ranking-item" key={risk.name}>
+                        <span className="insight-ranking-number">
+                          {String(index + 1).padStart(2, "0")}
+                        </span>
+
+                        <span className="insight-ranking-name">
+                          {risk.name}
+                        </span>
+
+                        <span className="insight-ranking-count">
+                          {risk.count}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="insight-empty">
+                    No risks available yet. Analyze a decision to see patterns.
+                  </p>
+                )}
+              </section>
+            </div>
+
+            <p className="insight-disclaimer">
+              Insights are calculated from your saved decision analyses. They
+              describe recurring patterns, not objective measures of decision
+              quality.
+            </p>
           </section>
         )}
       </main>
