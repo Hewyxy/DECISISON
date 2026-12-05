@@ -88,8 +88,10 @@ export default function DecisionModal({
           />
 
           <div className="options-heading">
-            <label>What are your options?</label>
-            <span>{options.length}/4</span>
+            <label>
+              What are your options? <span>OPTIONAL</span>
+            </label>
+            <span>{options.filter((option) => option.trim()).length}/4</span>
           </div>
 
           <div className="decision-options">
@@ -140,7 +142,8 @@ export default function DecisionModal({
           )}
 
           <p className="options-hint">
-            Add at least two options. You can compare them after the analysis.
+            Add up to four options to include them in the analysis, or leave
+            them blank.
           </p>
 
           {error && <p className="modal-error">{error}</p>}
@@ -158,10 +161,7 @@ export default function DecisionModal({
             <button
               type="submit"
               className="primary-button"
-              disabled={
-                isAnalyzing ||
-                options.filter((option) => option.trim()).length < 2
-              }
+              disabled={isAnalyzing}
             >
               {isAnalyzing
                 ? "Please wait..."
