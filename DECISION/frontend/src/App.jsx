@@ -118,6 +118,7 @@ ${newDecision.description || "No additional context provided."}`,
           <Overview
             decisions={decisions}
             onCreate={() => setShowModal(true)}
+            onSelectDecision={setActiveDecision}
           />
         )}
       </main>

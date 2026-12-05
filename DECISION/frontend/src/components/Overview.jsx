@@ -91,7 +91,19 @@ export default function Overview({ decisions, onCreate, onSelectDecision }) {
         ) : (
           <div className="decision-list">
             {decisions.map((decision, index) => (
-              <article className="decision-card" key={decision.id}>
+              <article
+                className="decision-card"
+                key={decision.id}
+                onClick={() => onSelectDecision(decision)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    onSelectDecision(decision);
+                  }
+                }}
+                role="button"
+                tabIndex={0}
+              >
                 <span className="decision-number">
                   {String(index + 1).padStart(2, "0")}
                 </span>

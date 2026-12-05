@@ -1,0 +1,16 @@
+import { pool } from "./database.js";
+
+export async function initializeDatabase() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS decisions (
+      id UUID PRIMARY KEY,
+      title VARCHAR(255) NOT NULL,
+      description TEXT DEFAULT '',
+      analysis JSONB NOT NULL,
+      status VARCHAR(50) DEFAULT 'in_progress',
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+  `);
+
+  console.log("Decisions table is ready!");
+}

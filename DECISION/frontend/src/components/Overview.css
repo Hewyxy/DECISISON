@@ -418,3 +418,17 @@
     flex-direction: column;
   }
 }
+
+.decision-card {
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.decision-card:hover {
+  transform: translateY(-2px);
+}
+
+.decision-card:focus-visible {
+  outline: 2px solid var(--accent-color, #3b82f6);
+  outline-offset: 3px;
+}
