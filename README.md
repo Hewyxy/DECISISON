@@ -1,12 +1,29 @@
 # DECISION
 
-DECISION is a small local web app for writing down choices you are still thinking through. The browser UI is an overview workspace: you add a decision with a title and optional notes, and the page lists what you added during that visit. A separate Express API exposes a health check, and the page shows whether that API is reachable.
+This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
-The GitHub repository is named **DECISISON**. The application you run lives in the `DECISION/` directory. The root of this repo previously contained only the heading `tabArcheologist`; that name now refers to an earlier scaffold kept under `tab-archaeologist/` (see [Earlier scaffold](#earlier-scaffold)).
+Currently, two official plugins are available:
+
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+
+## React Compiler
+
+The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+
+## Expanding the Oxlint configuration
+
+If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+
+## The application
+
+The frontend in this repository is that Vite + React setup, built out as a local workspace for writing down choices. You add a decision with a title and optional notes, and the page lists what you added during that visit. A separate Express API exposes a health check, and the page shows whether that API is reachable.
+
+The GitHub repository is named **DECISISON**. Run the app from the `DECISION/` directory. `DECISION/frontend/README.md` repeats the Vite template notes above.
+
+This frontend depends on `@vitejs/plugin-react` (the Oxc plugin). `@vitejs/plugin-react-swc` is not installed. `DECISION/frontend/vite.config.js` registers the React plugin only, so the React Compiler stays off. `DECISION/frontend/.oxlintrc.json` enables the `react` and `oxc` plugins, with `react/rules-of-hooks` as an error and `react/only-export-components` as a warning (`allowConstantExport: true`).
 
 ## Features
-
-What the current UI does:
 
 - **Overview workspace.** A sidebar, top bar, and main dashboard. The headline is “Make room for clear thinking.”
 - **New decision.** “New decision” (or “Create your first decision” when the list is empty) opens a dialog. The title is required; whitespace-only titles are ignored. Notes are optional. Saving adds the entry to the top of the list, closes the dialog, and clears the form. Cancel, the close button, and a click on the backdrop close the dialog without saving.
@@ -31,8 +48,8 @@ Two independent npm packages. There is no root `package.json`, workspace, Docker
 
 | Part | Stack |
 | --- | --- |
-| UI | React 19 and React DOM (`^19.3.1`), Vite 8 (`^8.4.0`), `@vitejs/plugin-react` (`^6.3.0`). JavaScript and JSX, not TypeScript. |
-| UI lint | Oxlint (`^1.94.0`), with `react/rules-of-hooks` as an error and `react/only-export-components` as a warning. |
+| UI | React 19 and React DOM (`^19.3.1`), Vite 8 (`^8.4.0`), `@vitejs/plugin-react` (`^6.3.0`). JavaScript and JSX. |
+| UI lint | Oxlint (`^1.94.0`). |
 | API | Node.js ESM, Express 5 (`^5.3.0`), `cors` (`^2.8.6`), `dotenv` (`^18.0.10`). Dev server: nodemon (`^3.1.14`). |
 
 `package-lock.json` in each package pins the install (lockfile version 3). Current locks include React 19.3.1, Vite 8.4.1, `@vitejs/plugin-react` 6.3.1, Oxlint 1.96.0, Express 5.3.0, and nodemon 3.1.14.
@@ -99,7 +116,7 @@ The server loads environment variables with `dotenv` and reads one of them:
 | --- | --- |
 | `PORT` | HTTP port. Defaults to `3000` when unset. |
 
-No `.env` file is committed. You can create `DECISION/backend/.env` if you want `dotenv` to set `PORT`. `DECISION/frontend/.gitignore` ignores `.env` files; the backend directory has no `.gitignore`.
+No `.env` file is committed. `DECISION/.gitignore` ignores `.env`, `.env.local`, and `.env.*.local` anywhere under `DECISION/`. `DECISION/frontend/.gitignore` ignores those same env files, plus `node_modules`, `dist`, logs, and editor files. You can create `DECISION/backend/.env` locally if you want `dotenv` to set `PORT`.
 
 The UI always calls `http://localhost:3000/api/health`. If you move the API off port 3000, the top bar stays on “Local API unavailable” unless something else answers on port 3000.
 
@@ -127,12 +144,13 @@ curl http://localhost:3000/api/health
 
 ```
 .
-├── README.md                          # this file
+├── README.md
 ├── DECISION/
+│   ├── .gitignore                     # .env, .env.local, .env.*.local
 │   ├── backend/
 │   │   ├── package.json
 │   │   ├── package-lock.json
-│   │   ├── node_modules/              # committed
+│   │   ├── node_modules/              # still committed; no backend .gitignore
 │   │   └── src/
 │   │       ├── server.js              # Express app
 │   │       └── routes/
@@ -140,11 +158,11 @@ curl http://localhost:3000/api/health
 │   └── frontend/
 │       ├── package.json
 │       ├── package-lock.json
-│       ├── vite.config.js             # React plugin only; default Vite port
+│       ├── vite.config.js             # @vitejs/plugin-react only; default Vite port
 │       ├── index.html                 # title DECISION, favicon.svg
 │       ├── .oxlintrc.json
-│       ├── .gitignore
-│       ├── README.md                  # heading DECISION, body is the Vite template text
+│       ├── .gitignore                 # node_modules, dist, env files, logs
+│       ├── README.md                  # same Vite template notes as this file’s opening
 │       ├── public/
 │       │   ├── decision-logo.png      # sidebar brand
 │       │   ├── favicon.svg
@@ -160,21 +178,9 @@ curl http://localhost:3000/api/health
 │               ├── Topbar.jsx / .css
 │               ├── Overview.jsx / .css
 │               └── DecisionModal.jsx / .css
-└── tab-archaeologist/                 # earlier scaffold; see below
 ```
 
-`DECISION/backend/node_modules` and `tab-archaeologist/backend/node_modules` are checked in. Frontend `node_modules` directories are not. `npm install` in each app directory you actually run still matches that directory’s lockfile.
-
-`DECISION/frontend/README.md` is titled DECISION and then repeats the Vite + React template readme (HMR, Oxlint, the React Compiler). It does not describe this workspace. Use this root README for the project.
-
-## Earlier scaffold
-
-`tab-archaeologist/` is the first layout, from before the app directory was named `DECISION`. It is still in the tree.
-
-- `tab-archaeologist/frontend` is the default Vite + React starter: a counter, hero images, and links to Vite docs and community sites. Its `package.json` name is `frontend`, and `index.html` titles the page `frontend`.
-- `tab-archaeologist/backend/src/package.json` is named `tab-archaeologist`. Its scripts point at `src/server.js`. The server file that is present is an empty `src/servers.js`, and `src/routes/health.routes.js` is empty.
-
-Run the app from `DECISION/`, not from `tab-archaeologist/`.
+Frontend `node_modules` is not in git. `DECISION/backend/node_modules` is. `npm install` in each directory still matches that directory’s lockfile.
 
 ## Scripts
 
@@ -188,14 +194,3 @@ Run the app from `DECISION/`, not from `tab-archaeologist/`.
 | `DECISION/frontend` | `lint` | `oxlint` |
 
 There is no test script and no CI workflow in the repository.
-
-## Recent history
-
-All of this landed on 4 Dec 2026:
-
-1. Initial commit: this README contained only `# tabArcheologist`.
-2. `Created structure`: the `tab-archaeologist/` frontend starter and backend package.
-3. `Renamed Project`: the `DECISION/` backend and a first frontend that only printed the health-check message.
-4. `Initial page was created`: replaced that screen with an app shell, `public/decision-logo.png`, and the first stub files for the sidebar, top bar, overview, and dialog.
-5. `Fixed formating` and `Formating was fixed again` (the messages spell it “formating”): the component behavior and the dark-theme styles that the app uses now.
-6. `Delete DECISION/backend/.env`: the backend env file was removed from the repo. The server still loads `dotenv` and still defaults `PORT` to 3000.
