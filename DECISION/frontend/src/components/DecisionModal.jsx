@@ -1,8 +1,17 @@
 import "./DecisionModal.css";
 
-export default function DecisionModal({ title, description, setTitle, setDescription, onClose, onSubmit }) {
+export default function DecisionModal({
+  title,
+  description,
+  setTitle,
+  setDescription,
+  onClose,
+  onSubmit,
+  isAnalyzing,
+  error,
+}) {
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={isAnalyzing ? undefined : onClose}>
       <section
         className="modal"
         role="dialog"
@@ -21,6 +30,7 @@ export default function DecisionModal({ title, description, setTitle, setDescrip
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
+            disabled={isAnalyzing}
           >
             ×
           </button>
@@ -36,6 +46,7 @@ export default function DecisionModal({ title, description, setTitle, setDescrip
             onChange={(event) => setTitle(event.target.value)}
             required
             autoFocus
+            disabled={isAnalyzing}
           />
 
           <label htmlFor="decision-description">
@@ -47,18 +58,32 @@ export default function DecisionModal({ title, description, setTitle, setDescrip
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             rows={4}
+            disabled={isAnalyzing}
           />
+
+          {error && (
+            <p className="modal-error">
+              {error}
+            </p>
+          )}
 
           <div className="modal-actions">
             <button
               type="button"
               className="cancel-button"
               onClick={onClose}
+              disabled={isAnalyzing}
             >
               Cancel
             </button>
-            <button type="submit" className="primary-button">
-              Save decision <span aria-hidden="true">→</span>
+
+            <button
+              type="submit"
+              className="primary-button"
+              disabled={isAnalyzing}
+            >
+              {isAnalyzing ? "Analyzing..." : "Analyze decision"}
+              {!isAnalyzing && <span aria-hidden="true"> →</span>}
             </button>
           </div>
         </form>
@@ -66,4 +91,3 @@ export default function DecisionModal({ title, description, setTitle, setDescrip
     </div>
   );
 }
-

@@ -13,3 +13,33 @@
   min-height: 100vh;
   background: radial-gradient(ellipse at 85% 4%,rgba(185,151,98,.045),transparent 34%),var(--bg);
 }
+
+.analysis-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.82);
+  backdrop-filter: blur(8px);
+}
+
+.analysis-loading-content {
+  text-align: center;
+  padding: 30px;
+}
+
+.analysis-loading-content h2 {
+  margin: 18px 0 10px;
+}
+
+.analysis-loading-content p {
+  color: var(--text-muted, #999);
+}
+
+.modal-error {
+  color: #e57373;
+  font-size: 14px;
+  line-height: 1.5;
+  margin-top: 16px;
+}

@@ -1,6 +1,6 @@
 import "./Overview.css";
 
-export default function Overview({ decisions, onCreate }) {
+export default function Overview({ decisions, onCreate, onSelectDecision }) {
   const countLabel =
     decisions.length === 1
       ? "decision in your workspace"

@@ -3,14 +3,20 @@ import Sidebar from "./components/Sidebar.jsx";
 import Topbar from "./components/Topbar.jsx";
 import Overview from "./components/Overview.jsx";
 import DecisionModal from "./components/DecisionModal.jsx";
+import AnalysisView from "./components/AnalysisView.jsx";
 import "./App.css";
 
 export default function App() {
   const [serverStatus, setServerStatus] = useState("checking");
   const [decisions, setDecisions] = useState([]);
   const [showModal, setShowModal] = useState(false);
+
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+
+  const [activeDecision, setActiveDecision] = useState(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analysisError, setAnalysisError] = useState("");
 
   useEffect(() => {
     fetch("http://localhost:3000/api/health")
@@ -25,30 +31,75 @@ export default function App() {
       .catch(() => setServerStatus("disconnected"));
   }, []);
 
-  function handleCreateDecision(event) {
+  async function handleCreateDecision(event) {
     event.preventDefault();
 
     if (!title.trim()) return;
 
-    setDecisions((previous) => [
-      {
-        id: crypto.randomUUID(),
-        title: title.trim(),
-        description: description.trim(),
-        createdAt: new Date().toLocaleDateString(),
-      },
-      ...previous,
-    ]);
+    setIsAnalyzing(true);
+    setAnalysisError("");
 
-    setTitle("");
-    setDescription("");
-    setShowModal(false);
+    const newDecision = {
+      id: crypto.randomUUID(),
+      title: title.trim(),
+      description: description.trim(),
+      createdAt: new Date().toLocaleDateString(),
+    };
+
+    try {
+      const response = await fetch(
+        "http://localhost:3000/api/gemini/analyze",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            description: `Decision: ${newDecision.title}
+
+Additional context:
+${newDecision.description || "No additional context provided."}`,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || "Failed to analyze decision.");
+      }
+
+      const completedDecision = {
+        ...newDecision,
+        analysis: data.analysis,
+      };
+
+      setDecisions((previous) => [
+        completedDecision,
+        ...previous,
+      ]);
+
+      setActiveDecision(completedDecision);
+      setShowModal(false);
+      setTitle("");
+      setDescription("");
+    } catch (error) {
+      console.error("Decision analysis failed:", error);
+      setAnalysisError(error.message);
+    } finally {
+      setIsAnalyzing(false);
+    }
   }
 
   function closeModal() {
     setShowModal(false);
     setTitle("");
     setDescription("");
+    setAnalysisError("");
+  }
+
+  function returnToOverview() {
+    setActiveDecision(null);
   }
 
   return (
@@ -57,10 +108,18 @@ export default function App() {
 
       <main className="main-content">
         <Topbar status={serverStatus} />
-        <Overview
-          decisions={decisions}
-          onCreate={() => setShowModal(true)}
-        />
+
+        {activeDecision ? (
+          <AnalysisView
+            decision={activeDecision}
+            onBack={returnToOverview}
+          />
+        ) : (
+          <Overview
+            decisions={decisions}
+            onCreate={() => setShowModal(true)}
+          />
+        )}
       </main>
 
       {showModal && (
@@ -71,9 +130,20 @@ export default function App() {
           setDescription={setDescription}
           onClose={closeModal}
           onSubmit={handleCreateDecision}
+          isAnalyzing={isAnalyzing}
+          error={analysisError}
         />
+      )}
+
+      {isAnalyzing && (
+        <div className="analysis-loading">
+          <div className="analysis-loading-content">
+            <span className="section-kicker">DECISION ENGINE</span>
+            <h2>Thinking through your decision...</h2>
+            <p>Identifying factors, risks and unanswered questions.</p>
+          </div>
+        </div>
       )}
     </div>
   );
 }
-
