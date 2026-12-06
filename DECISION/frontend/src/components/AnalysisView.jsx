@@ -26,6 +26,7 @@ export default function AnalysisView({
   const [audioUrl, setAudioUrl] = useState("");
   const [audioError, setAudioError] = useState("");
   const audioRef = useRef(null);
+  const waitForAudioReadyRef = useRef(false);
 
   const [recommendation, setRecommendation] = useState(
     decision.recommendation || null,
@@ -62,53 +63,74 @@ export default function AnalysisView({
   ]);
 
   useEffect(() => {
-    if (audioUrl && audioRef.current) {
-      audioRef.current.play().catch((error) => {
+    if (!audioUrl || !audioRef.current) return;
+
+    const audio = audioRef.current;
+    const playAudio = () => {
+      audio.play().catch((error) => {
         console.log("Browser blocked automatic audio playback:", error);
       });
+    };
+
+    if (waitForAudioReadyRef.current) {
+      waitForAudioReadyRef.current = false;
+      if (audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
+        playAudio();
+      } else {
+        audio.addEventListener("canplay", playAudio, { once: true });
+        audio.load();
+        return () => audio.removeEventListener("canplay", playAudio);
+      }
+    } else {
+      playAudio();
     }
   }, [audioUrl]);
 
-  const handleSpeakText = useCallback(async (text) => {
-    if (!text) return;
-    audioRef.current?.pause();
+  const handleSpeakText = useCallback(
+    async (text, { waitForAudioReady = false } = {}) => {
+      if (!text) return;
+      audioRef.current?.pause();
 
-    try {
-      setIsGeneratingAudio(true);
-      setAudioError("");
+      try {
+        setIsGeneratingAudio(true);
+        setAudioError("");
 
-      const response = await fetch(
-        `${API_BASE_URL}/api/elevenlabs/speak`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
+        const response = await fetch(
+          `${API_BASE_URL}/api/elevenlabs/speak`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ text }),
           },
-          body: JSON.stringify({ text }),
-        },
-      );
+        );
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Audio generation failed.");
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || "Audio generation failed.");
+        }
+
+        const audioBlob = await response.blob();
+        if (!audioBlob.size) throw new Error("Audio generation returned no audio.");
+        const newAudioUrl = URL.createObjectURL(audioBlob);
+
+        waitForAudioReadyRef.current = waitForAudioReady;
+        setAudioUrl((previousUrl) => {
+          if (previousUrl) URL.revokeObjectURL(previousUrl);
+          return newAudioUrl;
+        });
+        return true;
+      } catch (error) {
+        console.error("ElevenLabs error:", error);
+        setAudioError(error.message || "Could not generate audio.");
+        return false;
+      } finally {
+        setIsGeneratingAudio(false);
       }
-
-      const audioBlob = await response.blob();
-      const newAudioUrl = URL.createObjectURL(audioBlob);
-
-      setAudioUrl((previousUrl) => {
-        if (previousUrl) URL.revokeObjectURL(previousUrl);
-        return newAudioUrl;
-      });
-      return true;
-    } catch (error) {
-      console.error("ElevenLabs error:", error);
-      setAudioError(error.message || "Could not generate audio.");
-      return false;
-    } finally {
-      setIsGeneratingAudio(false);
-    }
-  }, []);
+    },
+    [],
+  );
 
   const handledAutoPlayTokenRef = useRef(null);
 
@@ -150,6 +172,7 @@ export default function AnalysisView({
 
   async function handleListenToRecommendation(
     recommendationToSpeak = recommendation,
+    options,
   ) {
     if (!recommendationToSpeak) return;
 
@@ -168,7 +191,7 @@ export default function AnalysisView({
     Ultimately, the decision is yours. I'm here to help you think it through.
   `;
 
-    return handleSpeakText(speechText);
+    return handleSpeakText(speechText, options);
   }
   async function handleGenerateRecommendation() {
     setIsGeneratingRecommendation(true);
@@ -218,6 +241,9 @@ export default function AnalysisView({
 
       setRecommendation(savedData.decision.recommendation);
       onDecisionUpdate?.(savedData.decision);
+      await handleListenToRecommendation(savedData.decision.recommendation, {
+        waitForAudioReady: true,
+      });
     } catch (error) {
       console.error("Recommendation failed:", error);
       setRecommendationError(error.message);
