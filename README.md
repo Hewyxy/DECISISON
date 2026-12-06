@@ -34,24 +34,26 @@ The GitHub repository is named **DECISISON**. Run the app from the `DECISION/` d
 ## ✨ Features
 
 - **Navigation.** Overview, My decisions, and Insights are all clickable. Choosing one closes an open decision and shows that page. The logo button returns to Overview. The sidebar shows the avatar letter “Y” and the name “My workspace”. There is no sign-in.
-- **New decision.** “New decision” opens a dialog titled “A decision to make.” The title is required; a whitespace-only title is ignored. Notes are optional. Submit is “Save decision”, or “Please wait...” while the request runs.
+- **New decision.** “New decision” opens a dialog titled “A decision to make.” The title is required; a whitespace-only title is ignored. Notes are optional. The notes placeholder is “What matters most to you? What should be considered?” Submit is “Save decision”, or “Please wait...” while the request runs.
+- **Options to compare.** The dialog starts with two optional option fields and can add up to four. Remove is available only when there are more than two. The counter is how many fields are non-blank, out of 4. Placeholders are “Accept the offer”, “Decline the offer”, and “Another possibility...”. The hint is “Add up to four options to include them in the analysis, or leave them blank.” Blank fields are dropped. The remaining options are numbered into the `/api/gemini/clarify` and `/api/gemini/analyze` text, or that text says “No options provided yet.” Create stores them in the `options` column. Edit loads `decision.options` when that array has at least two entries; otherwise it starts from two blank fields.
 - **Clarification before analysis.** Submit `POST`s `/api/gemini/clarify` with the title and notes. The overlay heading is “Understanding your situation...” and the body is “DECISION is processing your information. This may take a moment.” If no message is set, the heading is “Working on your decision...”. On success the first dialog closes and “Let's understand your situation.” opens, using the model’s introduction. Each question shows its reason and an optional answer. “Back” returns to the first dialog. “Analyze my decision” (or “Analyzing...” while it runs) `POST`s `/api/gemini/analyze` with the title, the initial notes, and each question plus its answer, or “Not provided — this information is unknown.” The prompt tells the model not to invent answers. The page then `POST`s `/api/decisions` with the analysis and that clarification object. The overlay heading for that step is “Analyzing your decision...”. Errors stay in the open dialog. Success closes the dialogs and opens the analysis page. The client rejects a clarification payload whose `questions` field is not an array.
-- **Edit.** Each card has Edit. It opens the same dialog, titled “Refine your decision.”, with the title and notes filled in, and `PUT`s `/api/decisions/:id`. The button reads “Save changes”. That call does not run Gemini again. The overlay heading is “Saving your changes...”. A whitespace-only title is ignored. Success updates the list and the open analysis when it is the same decision.
-- **Analysis page.** Tabs are Summary (the default), Recommendation, Challenge, and Simulator. Summary shows the title, notes, summary, factors, risks, missing information, questions, and one next step, plus “The final choice is yours.” “Back to overview” returns to the list. Empty arrays render “No factors identified.”, “No risks identified.”, “No missing information identified.”, or “No additional questions.”
+- **Edit.** Each card has Edit. It opens the same dialog, titled “Refine your decision.”, with the title, notes, and saved options filled in, and `PUT`s `/api/decisions/:id`. The button reads “Save changes”. That call does not run Gemini again. The overlay heading is “Saving your changes...”. A whitespace-only title is ignored. If the title, notes, or options differ from the stored row, `analysis_stale` becomes true and `clarification`, `comparison`, `recommendation`, and `challenge` are set to null. `analysis` and `simulator` stay. The analysis page then shows “Your decision has changed.” and only the Simulator tab. The notice says to create a new decision to analyze the updated details. Success updates the list and the open analysis when it is the same decision.
+- **Analysis page.** Tabs are Summary (the default), Compare, Recommendation, Challenge, and Simulator. When `analysis_stale` is true, only Simulator stays in the tab list. Summary shows the title, notes, summary, factors, risks, missing information, questions, and one next step, plus “The final choice is yours.” “Back to overview” returns to the list. Empty arrays render “No factors identified.”, “No risks identified.”, “No missing information identified.”, or “No additional questions.”
 - **Saved list.** On load the page `GET`s `/api/decisions`. Cards are newest first. A card shows the title, notes (or “No notes added”), the label “In progress”, the date from `createdAt`, and Delete. Clicking a card opens its analysis. A failed load is logged in the console and the list stays empty.
 - **Delete.** Delete asks `window.confirm`. On confirm the page `DELETE`s `/api/decisions/:id`, removes the card, and leaves the analysis page if that decision was open. A failed delete calls `alert` with the error message.
 - **Counts.** “All decisions” is the length of the list. “Completed” counts rows whose `status` is `completed`. “In progress” is the rest, including a missing status. Each card says “Completed” or “In progress” from that same check.
 - **Complete or reopen.** On the analysis page, “✓ Complete decision” `PUT`s `/api/decisions/:id/status` with `completed`. “↻ Reopen decision” sends `in_progress`. While the request runs the button says “Updating...”. The badge and the line “This decision has been marked as completed.” or “You are still working through this decision.” follow the saved status. A failure is shown under the button. The list is updated in memory from the returned row.
 - **My decisions.** The page title is “My decisions.” Search matches the title or notes, case-insensitively. The filter is All decisions, In progress, or Completed. In progress means any status other than `completed`. Each row has Open, Edit, and Delete. Empty workspace: “No decisions yet. Create your first one from Overview.” No matches: “No decisions match your search.”
-- **AI recommendation.** On the Recommendation tab, “Generate Recommendation →” `POST`s `/api/gemini/recommend` with the title, notes, analysis, and clarification, then `PUT`s `/api/decisions/:id/recommendation`. The page shows the recommended option, rationale, confidence and why, counterarguments (“Why this might be wrong”), what could change the result (“What might change our mind”), and missing information (“What we still need to know”). Empty lists read “No counterarguments identified.”, “No additional factors identified.”, and “No major missing information identified.” While it runs, the first button says “Evaluating your decision...” and the page says “Evaluating your options, trade-offs and available information...”. “Regenerate Recommendation ↻” repeats the calls and says “Generating...” while it runs. The saved object reloads from `decision.recommendation`, and the in-memory list is updated from the returned row.
-- **Insights.** The page title is “Insights.” It shows total decisions, completed, in progress, and AI recommendations (rows where `recommendation` is present). Completion rate is `Math.round(completed / total * 100)`, or 0 when the list is empty, with the line “N of M decisions completed.” Common factors and recurring risks are the top 5 strings from each decision’s `analysis.factors` and `analysis.risks`, trimmed, grouped case-insensitively, and sorted by count. Empty states: “No factors available yet. Analyze a decision to see patterns.” and “No risks available yet. Analyze a decision to see patterns.” The footer says insights describe recurring patterns, not decision quality.
+- **AI recommendation.** On the Recommendation tab, “Generate Recommendation →” `POST`s `/api/gemini/recommend` with the title, notes, analysis, and clarification, then `PUT`s `/api/decisions/:id/recommendation`. The page shows the recommended option, rationale, confidence and why, counterarguments (“Why this might be wrong”), what could change the result (“What might change our mind”), and missing information (“What we still need to know”). Empty lists read “No counterarguments identified.”, “No additional factors identified.”, and “No major missing information identified.” While it runs, the first button says “Evaluating your decision...”. “Regenerate Recommendation ↻” repeats the calls and says “Generating...” while it runs. The recommendation cards stay hidden until the request finishes. The saved object reloads from `decision.recommendation`, and the in-memory list is updated from the returned row.
+- **Compare.** The Compare tab says “Compare your options.” With fewer than two saved options it says “At least two options are required. Edit your decision to add them.” Otherwise “Compare Options →” `POST`s `/api/gemini/compare` and `PUT`s `/api/decisions/:id/comparison`. The button reads “Comparing your options...” and the page says “Evaluating advantages, disadvantages, risks and long-term impact...”. The table columns are the option names. Rows are Advantages, Disadvantages, Risks, Long-term impact, and Unknowns. An empty cell says “Unknown”. “What stands out” lists `overallNotes` when that array is not empty. “Regenerate Comparison ↻” repeats the calls and says “Comparing...” while it runs. The saved object reloads from `decision.comparison`, and the list is updated from the returned row.
+- **Insights.** The page title is “Insights.” It shows total decisions, completed, in progress, and AI recommendations (rows that are not stale and have `recommendation`). Factor and risk rankings skip rows with `analysis_stale`. Completion rate is `Math.round(completed / total * 100)`, or 0 when the list is empty, with the line “N of M decisions completed.” Common factors and recurring risks are the top 5 strings from each decision’s `analysis.factors` and `analysis.risks`, trimmed, grouped case-insensitively, and sorted by count. Empty states: “No factors available yet. Analyze a decision to see patterns.” and “No risks available yet. Analyze a decision to see patterns.” The footer says insights describe recurring patterns, not decision quality.
 - **Saved context.** On the Summary tab, “View original context and answers” opens “Your Context”: the original notes, or “No additional context was provided.”, and each stored clarification question, reason, and answer. A blank answer reads “Not answered”. If no questions were stored: “No clarification questions were recorded for this decision.”
-- **Voice.** Opening a decision with an analysis summary speaks that summary once. The script starts “Alright, I've finished analyzing your decision.” The `<audio>` element is hidden (`display: none`) and has no controls. A new request pauses the current clip. When the MP3 is ready the page calls `play()`. If the browser blocks that, it logs “Browser blocked automatic audio playback:”. On the Recommendation tab, “Generate voice” speaks the current recommendation, starting “Alright, let's take a look at your decision.”, and reads “Generating voice...” while the request runs. With no recommendation, that click does nothing. Either request `POST`s `/api/elevenlabs/speak`.
+- **Voice.** Opening a decision with an analysis summary speaks that summary once. The script starts “Alright, I've finished analyzing your decision.” The first time “Generate Recommendation” or “Regenerate Recommendation” saves successfully, the page speaks that recommendation. The script starts “Alright, let's take a look at your decision.” A successful playback sets `localStorage` key `recommendation-voiceover:<decision id>` to `"true"`, and later saves of that decision do not speak again. There is no separate voice button. While speech for a new recommendation is being prepared, the loading line is “Loading your voice-over...”; otherwise it is “Evaluating your options, trade-offs and available information...”. The recommendation cards stay hidden until that request finishes. The `<audio>` element is hidden (`display: none`) and has no controls. A new request pauses the current clip. When the MP3 is ready the page calls `play()`. If the browser blocks that, it logs “Browser blocked automatic audio playback:”. A failed request shows the error on the Recommendation tab. Both scripts `POST` `/api/elevenlabs/speak`.
 - **Challenge.** On the Challenge tab, “Challenge My Decision →” `POST`s `/api/gemini/challenge`, then `PUT`s `/api/decisions/:id/challenge`. The page shows the core assumption, blind spots, counterarguments, overlooked risks, an alternative perspective, and challenging questions. While it runs, the button reads “Challenging your decision...” and the page says “Examining your assumptions and looking for blind spots...”. Errors appear under the button. A saved challenge hides the first button and shows “Challenge Again ↻”, which runs the same two calls. Opening a decision uses `decision.challenge` from the loaded row. The in-memory list is not updated until the next load.
-- **What If Simulator.** The Simulator tab renders `Simulator`. “Add a factor” takes a name, a baseline of 0 or more, a unit (the field starts as `$`), “Better when” Lower or Higher (default Lower), and importance 1–5 (default 3). The simulated value starts equal to the baseline. “Reset scenario” puts every simulated value back to its baseline. “Save Scenario →” `PUT`s `/api/decisions/:id/simulator` with `{ variables }` and then shows “Scenario saved successfully.” The score and interpretation come from `calculateSimulation`. A zero baseline shows “Impact cannot be calculated from a zero baseline.” The disclaimer says this is a weighted comparison of percentage changes, not a prediction. An empty list shows “No factors added yet”. A saved scenario reloads from `decision.simulator.variables`. The in-memory list is not updated until the next load.
+- **What If Simulator.** The Simulator tab renders `Simulator`. “Add a factor” takes a name, a baseline of 0 or more, a unit (the field starts as `$`), “Better when” Lower or Higher (default Lower), and importance 1–5 (default 3). The simulated value starts equal to the baseline. “Reset scenario” puts every simulated value back to its baseline. “Save Scenario →” `PUT`s `/api/decisions/:id/simulator` with `{ variables }` and then shows “Scenario saved successfully.” The score and interpretation come from `calculateSimulation`. A zero baseline shows “Impact cannot be calculated from a zero baseline.” The disclaimer says this is a weighted comparison of percentage changes, not a prediction. An empty list shows “No factors added yet”. A saved scenario reloads from `decision.simulator.variables`, and the open decision in memory is updated with that simulator object. The simulator data is kept when an edit marks the analysis stale.
 - **API status.** On load the page requests `http://localhost:3000/api/health` and the top bar shows “Connecting to local API”, “Local API connected”, or “Local API unavailable”.
 
-The footer still says “Private by design · Stored in this browser”. Decisions are loaded from and written to Postgres. The page does not use `localStorage` or `sessionStorage`.
+The footer still says “Private by design · Stored in this browser”. Decisions are loaded from and written to Postgres. The page uses `localStorage` only for the recommendation voice-over flag above. It does not use `sessionStorage`.
 
 The UI does not call `POST /api/gemini/test` or `GET /api/gemini/ping-ai`.
 
@@ -95,7 +97,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` runs `nodemon src/server.js`. Startup checks the database, creates the `decisions` table when it is missing, then listens on `PORT` or **3000**. Logs include `Tiger Data connected successfully!`, `Decisions table is ready!`, `Challenge column is ready!`, `Simulator column is ready!`, `Recommendation column is ready!`, `Clarification column is ready!`, and `DECISION backend listening on port …`. The recommendation log is printed before the clarification log. A failed startup logs `Server startup failed:` and exits.
+`npm run dev` runs `nodemon src/server.js`. Startup checks the database, creates the `decisions` table when it is missing, then listens on `PORT` or **3000**. Logs include `Tiger Data connected successfully!`, `Decisions table is ready!`, `Challenge column is ready!`, `Simulator column is ready!`, `Options column is ready!`, `Recommendation column is ready!`, `Clarification column is ready!`, `Comparison column is ready!`, and `DECISION backend listening on port …`. A failed startup logs `Server startup failed:` and exits.
 
 `npm start` runs the same file with `node`.
 
@@ -178,7 +180,8 @@ CORS uses the `cors` package defaults, and `express.json()` is mounted. Routes a
 | `POST` | `/api/gemini/clarify` | Returns 3–5 clarification questions | Yes, before analysis |
 | `POST` | `/api/gemini/analyze` | Returns a structured decision analysis | Yes, after clarification |
 | `POST` | `/api/gemini/challenge` | Returns a structured challenge of an existing analysis | Yes, from the analysis page |
-| `POST` | `/api/gemini/recommend` | Returns a structured recommendation | Yes, from the analysis page |
+| `POST` | `/api/gemini/recommend` | Returns a structured recommendation | Yes, from the Recommendation tab |
+| `POST` | `/api/gemini/compare` | Compares 2–4 saved options | Yes, from the Compare tab |
 | `GET` | `/api/gemini/ping-ai` | Asks the model to reply `OK` | No |
 | `GET` | `/api/decisions` | Lists saved decisions, newest first | Yes, on load |
 | `POST` | `/api/decisions` | Inserts one decision | Yes, after analysis |
@@ -187,8 +190,9 @@ CORS uses the `cors` package defaults, and `express.json()` is mounted. Routes a
 | `PUT` | `/api/decisions/:id/challenge` | Stores the challenge JSON | Yes, after a challenge |
 | `PUT` | `/api/decisions/:id/simulator` | Stores `{ variables }` for the What If Simulator | Yes, Save Scenario |
 | `PUT` | `/api/decisions/:id/recommendation` | Stores the AI recommendation JSON | Yes, after generate or regenerate |
+| `PUT` | `/api/decisions/:id/comparison` | Stores the side-by-side comparison JSON | Yes, after compare or regenerate |
 | `DELETE` | `/api/decisions/:id` | Deletes one decision | Yes, after confirm |
-| `POST` | `/api/elevenlabs/speak` | Returns an MP3 for `text` | Yes, summary autoplay and Generate voice |
+| `POST` | `/api/elevenlabs/speak` | Returns an MP3 for `text` | Yes, summary autoplay and after a recommendation is saved |
 
 ### `POST /api/elevenlabs/speak`
 
@@ -345,6 +349,35 @@ HTTP 200:
 
 HTTP 500 is `{ "success": false, "error": "Failed to generate recommendation" }`, logged as `Recommendation generation failed:`.
 
+### `POST /api/gemini/compare`
+
+Body: `{ "title", "description", "options", "analysis", "clarification" }`. `title` is required. `options` must be an array of 2 to 4 non-blank strings. Otherwise HTTP 400 `{ "success": false, "error": "A title and 2–4 valid options are required." }`.
+
+The prompt compares every option in the given order with the same categories, and it must say “Unknown” when information is missing. The route returns the parsed object.
+
+HTTP 200:
+
+```json
+{
+  "success": true,
+  "comparison": {
+    "options": [
+      {
+        "name": "string",
+        "advantages": ["string"],
+        "disadvantages": ["string"],
+        "risks": ["string"],
+        "longTermImpact": ["string"],
+        "unknowns": ["string"]
+      }
+    ],
+    "overallNotes": ["string"]
+  }
+}
+```
+
+The route logs `Comparing decision options...` and `Decision comparison completed!`. HTTP 500 is `{ "success": false, "error": "Failed to compare decision options." }`, logged as `Decision comparison failed:`.
+
 ### `GET /api/gemini/ping-ai`
 
 No body. Calls the model with `Reply with exactly: OK`.
@@ -363,6 +396,7 @@ CREATE TABLE IF NOT EXISTS decisions (
   title VARCHAR(255) NOT NULL,
   description TEXT DEFAULT '',
   analysis JSONB NOT NULL,
+  analysis_stale BOOLEAN NOT NULL DEFAULT FALSE,
   status VARCHAR(50) DEFAULT 'in_progress',
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -373,21 +407,24 @@ Then, on every startup:
 ```sql
 ALTER TABLE decisions ADD COLUMN IF NOT EXISTS challenge JSONB;
 ALTER TABLE decisions ADD COLUMN IF NOT EXISTS simulator JSONB;
+ALTER TABLE decisions ADD COLUMN IF NOT EXISTS analysis_stale BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE decisions ADD COLUMN IF NOT EXISTS clarification JSONB;
 ALTER TABLE decisions ADD COLUMN IF NOT EXISTS recommendation JSONB;
+ALTER TABLE decisions ADD COLUMN IF NOT EXISTS options JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE decisions ADD COLUMN IF NOT EXISTS comparison JSONB;
 ```
 
-Logs are `Decisions table is ready!`, `Challenge column is ready!`, `Simulator column is ready!`, `Recommendation column is ready!`, then `Clarification column is ready!`. The added columns are nullable. List responses alias `created_at` as `createdAt` and include `clarification`, `challenge`, `simulator`, and `recommendation`. Those JSON fields come back as objects. Inserts do not write the client’s `createdAt`; the database sets `created_at`. A new row’s `challenge` and `simulator` are null until their save routes run. `clarification` is stored on insert when the body includes it.
+Logs are `Decisions table is ready!`, `Challenge column is ready!`, `Simulator column is ready!`, `Options column is ready!`, `Recommendation column is ready!`, `Clarification column is ready!`, then `Comparison column is ready!`. `options` defaults to an empty JSON array. `comparison` is nullable. List responses alias `created_at` as `createdAt` and include `options`, `comparison`, `clarification`, `challenge`, `simulator`, `recommendation`, `analysis`, `analysis_stale`, and `status`. JSON fields come back as objects. Inserts do not write the client’s `createdAt`; the database sets `created_at`. A new row’s `challenge`, `simulator`, and `comparison` are null until their save routes run. `clarification` and `options` are stored on insert when the body includes them.
 
 ### `GET /api/decisions`
 
-HTTP 200: `{ "success": true, "decisions": [ { "id", "title", "description", "clarification", "challenge", "simulator", "recommendation", "analysis", "status", "createdAt" } ] }`, newest `created_at` first.
+HTTP 200: `{ "success": true, "decisions": [ { "id", "title", "description", "options", "comparison", "clarification", "challenge", "simulator", "recommendation", "analysis", "analysis_stale", "status", "createdAt" } ] }`, newest `created_at` first.
 
 HTTP 500: `{ "success": false, "error": "Failed to fetch decisions" }`.
 
 ### `POST /api/decisions`
 
-Body: `{ "id", "title", "description", "analysis", "clarification" }`. `id`, a title that trims to a non-empty string, and `analysis` are required. Otherwise HTTP 400 `{ "success": false, "error": "ID, title and analysis are required" }`. `description` is trimmed and stored as `""` when missing. `title` is trimmed. `clarification` is stored as JSON when it is truthy, and as `null` otherwise. `id` must be a UUID or the insert fails. The UI sends `clarification` as `{ introduction, questions }`, and each question also has `answer`.
+Body: `{ "id", "title", "description", "analysis", "clarification", "options" }`. `id`, a title that trims to a non-empty string, and `analysis` are required. Otherwise HTTP 400 `{ "success": false, "error": "ID, title and analysis are required" }`. `description` is trimmed and stored as `""` when missing. `title` is trimmed. `clarification` and `options` are stored as JSON when they are truthy, and as `null` otherwise. `id` must be a UUID or the insert fails. The UI sends `clarification` as `{ introduction, questions }`, and each question also has `answer`. It sends `options` as an array of the non-blank option strings.
 
 HTTP 201: `{ "success": true, "decision": { ...row } }`.
 
@@ -403,7 +440,9 @@ HTTP 500: `{ "success": false, "error": "Failed to delete decision" }`.
 
 ### `PUT /api/decisions/:id`
 
-Updates `title` and `description` only. Body must include a title that trims to a non-empty string. Otherwise HTTP 400 `{ "success": false, "error": "Title is required" }`. `description` is trimmed and stored as `""` when missing.
+Updates `title`, `description`, and `options`. Body must include a title that trims to a non-empty string. Otherwise HTTP 400 `{ "success": false, "error": "Title is required" }`. `description` is trimmed and stored as `""` when missing. `options` is stored as JSON when it is truthy, and as `null` otherwise.
+
+If the new title, description, or options differ from the stored values, the update sets `analysis_stale` to true and sets `clarification`, `comparison`, `recommendation`, and `challenge` to null. `analysis` and `simulator` are left as they are.
 
 HTTP 200: `{ "success": true, "decision": { ...row } }`.
 
@@ -411,7 +450,7 @@ HTTP 404: `{ "success": false, "error": "Decision not found" }`.
 
 HTTP 500: `{ "success": false, "error": "Failed to update decision" }`.
 
-Edit on a card or on My decisions calls this route. It does not change `analysis`, `clarification`, `challenge`, `simulator`, or `status`.
+Edit on a card or on My decisions calls this route. It does not change `analysis`, `simulator`, or `status` directly.
 
 ### `PUT /api/decisions/:id/status`
 
@@ -466,6 +505,16 @@ HTTP 404: `{ "success": false, "error": "Decision not found" }`.
 
 HTTP 500: `{ "success": false, "error": "Failed to save recommendation" }`.
 
+### `PUT /api/decisions/:id/comparison`
+
+Body: `{ "comparison": { ... } }`. `comparison` must be a non-array object. Otherwise HTTP 400 `{ "success": false, "error": "Valid comparison data is required." }`. The value is stored with `JSON.stringify` in the `comparison` column.
+
+HTTP 200: `{ "success": true, "decision": { ...row, including comparison } }`.
+
+HTTP 404: `{ "success": false, "error": "Decision not found." }`.
+
+HTTP 500: `{ "success": false, "error": "Failed to save comparison." }`.
+
 <a id="project-structure"></a>
 
 ## 🗂️ Project structure
@@ -484,18 +533,19 @@ HTTP 500: `{ "success": false, "error": "Failed to save recommendation" }`.
 │   │       ├── server.js                 # health, gemini, decisions; DB before listen
 │   │       ├── config/
 │   │       │   ├── database.js           # pg Pool, DATABASE_URL
-│   │       │   └── init-database.js      # table plus challenge, simulator, clarification, recommendation
+│   │       │   └── init-database.js      # table plus options, comparison, analysis_stale, and the other JSON columns
 │   │       ├── routes/
 │   │       │   ├── health.routes.js
-│   │       │   ├── gemini.routes.js      # test, clarify, analyze, ping-ai, challenge, recommend
-│   │       │   ├── decision.routes.js    # list, save, edit, delete, status, challenge, simulator, recommendation
+│   │       │   ├── gemini.routes.js      # test, clarify, analyze, compare, ping-ai, challenge, recommend
+│   │       │   ├── decision.routes.js    # list, save, edit, delete, status, challenge, simulator, recommendation, comparison
 │   │       │   └── elevenlabs.routes.js  # POST /api/elevenlabs/speak
 │   │       └── services/
 │   │           ├── gemini.service.js
 │   │           ├── decision-clarification.service.js
 │   │           ├── decision-analyzer.service.js
 │   │           ├── decision-challenge.service.js
-│   │           └── decision-recomendation.service.js
+│   │           ├── decision-recomendation.service.js
+│   │           └── decision-comparison.service.js
 │   └── frontend/
 │       ├── package.json
 │       ├── vite.config.js
@@ -517,11 +567,11 @@ HTTP 500: `{ "success": false, "error": "Failed to save recommendation" }`.
 │               ├── Overview.jsx          # list, Edit, Delete
 │               ├── DecisionModal.jsx
 │               ├── ClarificationModal.jsx
-│               ├── AnalysisView.jsx      # tabs, status, voice, challenge
+│               ├── AnalysisView.jsx      # tabs, status, voice, compare, challenge
 │               └── Simulator.jsx         # What If Simulator
 ```
 
-Frontend `node_modules` is not in git. `DECISION/backend/node_modules` is. `public/icons.svg` and `src/assets/` are leftover Vite starter files; the current UI does not import them.
+Frontend `node_modules` is not in git. `DECISION/backend/node_modules` is. `public/icons.svg` is a leftover Vite starter sprite; the current UI does not import it.
 
 <a id="scripts"></a>
 
