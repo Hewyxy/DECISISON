@@ -2,6 +2,9 @@ import "./Overview.css";
 
 export default function Overview({
   decisions,
+  isLoading,
+  error,
+  onRetry,
   onCreate,
   onSelectDecision,
   onDeleteDecision,
@@ -44,6 +47,7 @@ export default function Overview({
         </div>
       </section>
 
+      {!isLoading && !error && (
       <section className="overview-stats" aria-label="Decision counts">
         <div className="stat-total">
           <span className="stat-label">All decisions</span>
@@ -69,6 +73,7 @@ export default function Overview({
           </div>
         </div>
       </section>
+      )}
 
       <section className="decisions-section">
         <div className="section-heading">
@@ -78,11 +83,26 @@ export default function Overview({
           </div>
 
           <span className="decision-count">
-            {String(decisions.length).padStart(2, "0")} <span>ENTRIES</span>
+            {isLoading
+              ? "LOADING"
+              : error
+                ? "UNAVAILABLE"
+                : `${String(decisions.length).padStart(2, "0")} ENTRIES`}
           </span>
         </div>
 
-        {decisions.length === 0 ? (
+        {isLoading ? (
+          <div className="decision-load-state" role="status">
+            Loading your saved decisions…
+          </div>
+        ) : error ? (
+          <div className="decision-load-state decision-load-error" role="alert">
+            <p>{error}</p>
+            <button type="button" onClick={onRetry}>
+              Retry loading decisions
+            </button>
+          </div>
+        ) : decisions.length === 0 ? (
           <div className="empty-state">
             <span className="empty-mark" aria-hidden="true">
               ↘

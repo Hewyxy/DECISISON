@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { calculateSimulation } from "../utils/simulator-engine.js";
+import { API_BASE_URL } from "../config/api.js";
 import "./Simulator.css";
 
 export default function Simulator({ decision, onDecisionUpdate }) {
@@ -101,7 +102,7 @@ export default function Simulator({ decision, onDecisionUpdate }) {
 
     try {
       const response = await fetch(
-        `http://localhost:3000/api/decisions/${decision.id}/simulator`,
+        `${API_BASE_URL}/api/decisions/${decision.id}/simulator`,
         {
           method: "PUT",
           headers: {

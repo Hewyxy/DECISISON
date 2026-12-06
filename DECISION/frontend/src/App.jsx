@@ -1,15 +1,18 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Sidebar from "./components/Sidebar.jsx";
 import Topbar from "./components/Topbar.jsx";
 import Overview from "./components/Overview.jsx";
 import DecisionModal from "./components/DecisionModal.jsx";
 import ClarificationModal from "./components/ClarificationModal.jsx";
 import AnalysisView from "./components/AnalysisView.jsx";
+import { API_BASE_URL } from "./config/api.js";
 import "./App.css";
 
 export default function App() {
   const [serverStatus, setServerStatus] = useState("checking");
   const [decisions, setDecisions] = useState([]);
+  const [isLoadingDecisions, setIsLoadingDecisions] = useState(true);
+  const [decisionsError, setDecisionsError] = useState("");
 
   const [showModal, setShowModal] = useState(false);
   const [showClarification, setShowClarification] = useState(false);
@@ -23,6 +26,7 @@ export default function App() {
   const [answers, setAnswers] = useState({});
 
   const [activeDecision, setActiveDecision] = useState(null);
+  const [autoPlayAnalysisSignal, setAutoPlayAnalysisSignal] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState("");
   const [analysisError, setAnalysisError] = useState("");
@@ -66,7 +70,7 @@ export default function App() {
 
     try {
       const response = await fetch(
-        `http://localhost:3000/api/decisions/${editingDecision.id}`,
+        `${API_BASE_URL}/api/decisions/${editingDecision.id}`,
         {
           method: "PUT",
           headers: {
@@ -113,7 +117,7 @@ export default function App() {
 
   // Check backend connection
   useEffect(() => {
-    fetch("http://localhost:3000/api/health")
+    fetch(`${API_BASE_URL}/api/health`)
       .then((response) => {
         if (!response.ok) {
           throw new Error("Backend error");
@@ -125,25 +129,34 @@ export default function App() {
       .catch(() => setServerStatus("disconnected"));
   }, []);
 
-  // Load saved decisions
-  useEffect(() => {
-    async function loadDecisions() {
-      try {
-        const response = await fetch("http://localhost:3000/api/decisions");
-        const data = await response.json();
+  // Load saved decisions and allow the user to retry if the request fails.
+  const loadDecisions = useCallback(async () => {
+    setIsLoadingDecisions(true);
+    setDecisionsError("");
 
-        if (!response.ok || !data.success) {
-          throw new Error(data.error || "Failed to load decisions");
-        }
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/decisions`);
+      const data = await response.json();
 
-        setDecisions(data.decisions);
-      } catch (error) {
-        console.error("Failed to load decisions:", error);
+      if (!response.ok || !data.success || !Array.isArray(data.decisions)) {
+        throw new Error(data.error || "The API returned an unexpected response.");
       }
-    }
 
-    loadDecisions();
+      setDecisions(data.decisions);
+      setServerStatus("connected");
+    } catch (error) {
+      console.error("Failed to load decisions:", error);
+      setDecisionsError(
+        `Unable to load saved decisions. ${error.message || "Check your connection."} Check that the DECISION API and database are running, then retry.`,
+      );
+    } finally {
+      setIsLoadingDecisions(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadDecisions();
+  }, [loadDecisions]);
 
   // Step 1: Ask Gemini to generate clarification questions
   async function handleStartClarification(event) {
@@ -170,7 +183,7 @@ ${
     .join("\n") || "No options provided yet."
 }`;
 
-      const response = await fetch("http://localhost:3000/api/gemini/clarify", {
+      const response = await fetch(`${API_BASE_URL}/api/gemini/clarify`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -258,7 +271,7 @@ Do not invent answers or make assumptions about missing details.`;
 
     try {
       // Ask Gemini for the full analysis
-      const response = await fetch("http://localhost:3000/api/gemini/analyze", {
+      const response = await fetch(`${API_BASE_URL}/api/gemini/analyze`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -282,7 +295,7 @@ Do not invent answers or make assumptions about missing details.`;
       };
 
       // Save the analysis and clarification answers in the database
-      const saveResponse = await fetch("http://localhost:3000/api/decisions", {
+      const saveResponse = await fetch(`${API_BASE_URL}/api/decisions`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -303,6 +316,10 @@ Do not invent answers or make assumptions about missing details.`;
       const completedDecision = savedData.decision;
 
       setDecisions((previous) => [completedDecision, ...previous]);
+      setAutoPlayAnalysisSignal({
+        decisionId: completedDecision.id,
+        token: crypto.randomUUID(),
+      });
       setActiveDecision(completedDecision);
 
       setShowClarification(false);
@@ -354,7 +371,7 @@ Do not invent answers or make assumptions about missing details.`;
 
     try {
       const response = await fetch(
-        `http://localhost:3000/api/decisions/${id}`,
+        `${API_BASE_URL}/api/decisions/${id}`,
         {
           method: "DELETE",
         },
@@ -470,6 +487,12 @@ Do not invent answers or make assumptions about missing details.`;
     setActiveDecision(updatedDecision);
   }
 
+  const consumeAutoPlayAnalysisSignal = useCallback((token) => {
+    setAutoPlayAnalysisSignal((current) =>
+      current?.token === token ? null : current,
+    );
+  }, []);
+
   return (
     <div className="app">
       <Sidebar
@@ -486,12 +509,17 @@ Do not invent answers or make assumptions about missing details.`;
         {activeDecision ? (
           <AnalysisView
             decision={activeDecision}
+            autoPlayAnalysisSignal={autoPlayAnalysisSignal}
+            onAutoPlayAnalysisConsumed={consumeAutoPlayAnalysisSignal}
             onBack={returnToOverview}
             onDecisionUpdate={handleDecisionUpdate}
           />
         ) : activePage === "overview" ? (
           <Overview
             decisions={decisions}
+            isLoading={isLoadingDecisions}
+            error={decisionsError}
+            onRetry={loadDecisions}
             onCreate={openCreateModal}
             onSelectDecision={setActiveDecision}
             onDeleteDecision={handleDeleteDecision}
@@ -526,7 +554,18 @@ Do not invent answers or make assumptions about missing details.`;
             </div>
 
             <div className="decisions-list">
-              {filteredDecisions.length === 0 ? (
+              {isLoadingDecisions ? (
+                <p className="decision-load-state" role="status">
+                  Loading your saved decisions…
+                </p>
+              ) : decisionsError ? (
+                <div className="decision-load-state decision-load-error" role="alert">
+                  <p>{decisionsError}</p>
+                  <button type="button" onClick={loadDecisions}>
+                    Retry loading decisions
+                  </button>
+                </div>
+              ) : filteredDecisions.length === 0 ? (
                 <p>
                   {decisions.length === 0
                     ? "No decisions yet. Create your first one from Overview."

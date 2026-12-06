@@ -1,8 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "./AnalysisView.css";
 import Simulator from "./Simulator.jsx";
+import { API_BASE_URL } from "../config/api.js";
 
-export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
+export default function AnalysisView({
+  decision,
+  onBack,
+  onDecisionUpdate,
+  autoPlayAnalysisSignal,
+  onAutoPlayAnalysisConsumed,
+}) {
   const { analysis } = decision;
   const analysisStale = Boolean(decision.analysis_stale);
   const [activeTab, setActiveTab] = useState("summary");
@@ -19,7 +26,6 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
   const [audioUrl, setAudioUrl] = useState("");
   const [audioError, setAudioError] = useState("");
   const audioRef = useRef(null);
-  const recommendationVoiceoverInFlightRef = useRef(new Set());
 
   const [recommendation, setRecommendation] = useState(
     decision.recommendation || null,
@@ -63,7 +69,7 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
     }
   }, [audioUrl]);
 
-  async function handleSpeakText(text) {
+  const handleSpeakText = useCallback(async (text) => {
     if (!text) return;
     audioRef.current?.pause();
 
@@ -72,7 +78,7 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
       setAudioError("");
 
       const response = await fetch(
-        "http://localhost:3000/api/elevenlabs/speak",
+        `${API_BASE_URL}/api/elevenlabs/speak`,
         {
           method: "POST",
           headers: {
@@ -102,18 +108,25 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
     } finally {
       setIsGeneratingAudio(false);
     }
-  }
+  }, []);
 
-  const spokenSummaryRef = useRef(null);
+  const handledAutoPlayTokenRef = useRef(null);
 
   useEffect(() => {
     const summary = decision.analysis?.summary;
+    const signal = autoPlayAnalysisSignal;
 
-    if (!summary || spokenSummaryRef.current === decision.id) {
+    if (
+      !summary ||
+      decision.analysis_stale ||
+      signal?.decisionId !== decision.id ||
+      handledAutoPlayTokenRef.current === signal.token
+    ) {
       return;
     }
 
-    spokenSummaryRef.current = decision.id;
+    handledAutoPlayTokenRef.current = signal.token;
+    onAutoPlayAnalysisConsumed?.(signal.token);
 
     const speechText = `
     Alright, I've finished analyzing your decision.
@@ -126,7 +139,14 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
   `;
 
     handleSpeakText(speechText);
-  }, [decision.id, decision.analysis?.summary]);
+  }, [
+    autoPlayAnalysisSignal,
+    decision.id,
+    decision.analysis?.summary,
+    decision.analysis_stale,
+    handleSpeakText,
+    onAutoPlayAnalysisConsumed,
+  ]);
 
   async function handleListenToRecommendation(
     recommendationToSpeak = recommendation,
@@ -156,7 +176,7 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
 
     try {
       const response = await fetch(
-        "http://localhost:3000/api/gemini/recommend",
+        `${API_BASE_URL}/api/gemini/recommend`,
         {
           method: "POST",
           headers: {
@@ -178,7 +198,7 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
       }
 
       const saveResponse = await fetch(
-        `http://localhost:3000/api/decisions/${decision.id}/recommendation`,
+        `${API_BASE_URL}/api/decisions/${decision.id}/recommendation`,
         {
           method: "PUT",
           headers: {
@@ -197,28 +217,6 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
       }
 
       setRecommendation(savedData.decision.recommendation);
-      const voiceoverKey = `recommendation-voiceover:${decision.id}`;
-      const voiceoverAlreadyGenerated =
-        window.localStorage.getItem(voiceoverKey) === "true";
-
-      if (
-        !voiceoverAlreadyGenerated &&
-        !recommendationVoiceoverInFlightRef.current.has(decision.id)
-      ) {
-        recommendationVoiceoverInFlightRef.current.add(decision.id);
-
-        try {
-          const voiceoverGenerated = await handleListenToRecommendation(
-            savedData.decision.recommendation,
-          );
-          if (voiceoverGenerated) {
-            window.localStorage.setItem(voiceoverKey, "true");
-          }
-        } finally {
-          recommendationVoiceoverInFlightRef.current.delete(decision.id);
-        }
-      }
-
       onDecisionUpdate?.(savedData.decision);
     } catch (error) {
       console.error("Recommendation failed:", error);
@@ -233,7 +231,7 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
     setChallengeError("");
     try {
       const response = await fetch(
-        "http://localhost:3000/api/gemini/challenge",
+        `${API_BASE_URL}/api/gemini/challenge`,
         {
           method: "POST",
           headers: {
@@ -254,7 +252,7 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
       }
 
       const saveResponse = await fetch(
-        `http://localhost:3000/api/decisions/${decision.id}/challenge`,
+        `${API_BASE_URL}/api/decisions/${decision.id}/challenge`,
         {
           method: "PUT",
           headers: {
@@ -287,7 +285,7 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
 
     try {
       const response = await fetch(
-        "http://localhost:3000/api/gemini/compare",
+        `${API_BASE_URL}/api/gemini/compare`,
         {
           method: "POST",
           headers: {
@@ -310,7 +308,7 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
       }
 
       const saveResponse = await fetch(
-        `http://localhost:3000/api/decisions/${decision.id}/comparison`,
+        `${API_BASE_URL}/api/decisions/${decision.id}/comparison`,
         {
           method: "PUT",
           headers: {
@@ -346,7 +344,7 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
 
     try {
       const response = await fetch(
-        `http://localhost:3000/api/decisions/${decision.id}/status`,
+        `${API_BASE_URL}/api/decisions/${decision.id}/status`,
         {
           method: "PUT",
           headers: {
@@ -691,7 +689,15 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
           )}
 
           <div className="recommendation-audio">
-
+            {recommendation && (
+              <button
+                type="button"
+                onClick={() => handleListenToRecommendation()}
+                disabled={isGeneratingAudio}
+              >
+                {isGeneratingAudio ? "Preparing audio..." : "Listen to recommendation"}
+              </button>
+            )}
             {audioError && (
               <p className="recommendation-audio-error">{audioError}</p>
             )}
