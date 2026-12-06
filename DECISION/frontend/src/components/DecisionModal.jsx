@@ -1,3 +1,4 @@
+
 import "./DecisionModal.css";
 
 export default function DecisionModal({
@@ -5,12 +6,34 @@ export default function DecisionModal({
   description,
   setTitle,
   setDescription,
+  options,
+  setOptions,
   onClose,
   onSubmit,
   isEditing,
   isAnalyzing,
   error,
 }) {
+  function updateOption(index, value) {
+    setOptions((previous) =>
+      previous.map((option, i) => (i === index ? value : option)),
+    );
+  }
+
+  function addOption() {
+    if (options.length < 4) {
+      setOptions((previous) => [...previous, ""]);
+    }
+  }
+
+  function removeOption(index) {
+    if (options.length > 2) {
+      setOptions((previous) =>
+        previous.filter((_, i) => i !== index),
+      );
+    }
+  }
+
   return (
     <div className="modal-overlay" onClick={isAnalyzing ? undefined : onClose}>
       <section
@@ -57,12 +80,71 @@ export default function DecisionModal({
           </label>
           <textarea
             id="decision-description"
-            placeholder="What are the options? What matters most?"
+            placeholder="What matters most to you? What should be considered?"
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             rows={4}
             disabled={isAnalyzing}
           />
+
+          <div className="options-heading">
+            <label>
+              What are your options? <span>OPTIONAL</span>
+            </label>
+            <span>{options.filter((option) => option.trim()).length}/4</span>
+          </div>
+
+          <div className="decision-options">
+            {options.map((option, index) => (
+              <div className="decision-option-input" key={index}>
+                <span>{String(index + 1).padStart(2, "0")}</span>
+
+                <input
+                  type="text"
+                  placeholder={
+                    index === 0
+                      ? "Accept the offer"
+                      : index === 1
+                        ? "Decline the offer"
+                        : "Another possibility..."
+                  }
+                  value={option}
+                  onChange={(event) =>
+                    updateOption(index, event.target.value)
+                  }
+                  disabled={isAnalyzing}
+                  aria-label={`Option ${index + 1}`}
+                />
+
+                {options.length > 2 && (
+                  <button
+                    type="button"
+                    onClick={() => removeOption(index)}
+                    disabled={isAnalyzing}
+                    aria-label={`Remove option ${index + 1}`}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {options.length < 4 && (
+            <button
+              type="button"
+              className="add-option-button"
+              onClick={addOption}
+              disabled={isAnalyzing}
+            >
+              + Add another option
+            </button>
+          )}
+
+          <p className="options-hint">
+            Add up to four options to include them in the analysis, or leave
+            them blank.
+          </p>
 
           {error && <p className="modal-error">{error}</p>}
 

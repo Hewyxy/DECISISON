@@ -18,6 +18,7 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
   const [audioUrl, setAudioUrl] = useState("");
   const [audioError, setAudioError] = useState("");
   const audioRef = useRef(null);
+  const recommendationVoiceoverInFlightRef = useRef(new Set());
 
   const [recommendation, setRecommendation] = useState(
     decision.recommendation || null,
@@ -83,9 +84,11 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
         if (previousUrl) URL.revokeObjectURL(previousUrl);
         return newAudioUrl;
       });
+      return true;
     } catch (error) {
       console.error("ElevenLabs error:", error);
       setAudioError(error.message || "Could not generate audio.");
+      return false;
     } finally {
       setIsGeneratingAudio(false);
     }
@@ -135,7 +138,7 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
     Ultimately, the decision is yours. I'm here to help you think it through.
   `;
 
-    await handleSpeakText(speechText);
+    return handleSpeakText(speechText);
   }
   async function handleGenerateRecommendation() {
     setIsGeneratingRecommendation(true);
@@ -184,7 +187,28 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
       }
 
       setRecommendation(savedData.decision.recommendation);
-      await handleListenToRecommendation(savedData.decision.recommendation);
+      const voiceoverKey = `recommendation-voiceover:${decision.id}`;
+      const voiceoverAlreadyGenerated =
+        window.localStorage.getItem(voiceoverKey) === "true";
+
+      if (
+        !voiceoverAlreadyGenerated &&
+        !recommendationVoiceoverInFlightRef.current.has(decision.id)
+      ) {
+        recommendationVoiceoverInFlightRef.current.add(decision.id);
+
+        try {
+          const voiceoverGenerated = await handleListenToRecommendation(
+            savedData.decision.recommendation,
+          );
+          if (voiceoverGenerated) {
+            window.localStorage.setItem(voiceoverKey, "true");
+          }
+        } finally {
+          recommendationVoiceoverInFlightRef.current.delete(decision.id);
+        }
+      }
+
       onDecisionUpdate?.(savedData.decision);
     } catch (error) {
       console.error("Recommendation failed:", error);
@@ -498,12 +522,14 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
           )}
 
           {isGeneratingRecommendation && (
-            <p className="recommendation-loading">
-              Evaluating your options, trade-offs and available information...
+            <p className="recommendation-loading" role="status" aria-live="polite">
+              {isGeneratingAudio
+                ? "Loading your voice-over..."
+                : "Evaluating your options, trade-offs and available information..."}
             </p>
           )}
 
-          {recommendation && (
+          {recommendation && !isGeneratingRecommendation && (
             <div className="recommendation-results">
               <div className="recommendation-main">
                 <span className="section-kicker">RECOMMENDED OPTION</span>
