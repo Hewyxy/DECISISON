@@ -4,6 +4,7 @@ import Simulator from "./Simulator.jsx";
 
 export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
   const { analysis } = decision;
+  const analysisStale = Boolean(decision.analysis_stale);
   const [activeTab, setActiveTab] = useState("summary");
 
   const [status, setStatus] = useState(decision.status || "in_progress");
@@ -28,6 +29,11 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
   const [recommendationError, setRecommendationError] = useState("");
 
   const clarification = decision.clarification;
+  const [comparison, setComparison] = useState(
+    decision.comparison || null,
+  );
+  const [isComparing, setIsComparing] = useState(false);
+  const [comparisonError, setComparisonError] = useState("");
 
   useEffect(() => {
     setChallenge(decision.challenge || null);
@@ -38,9 +44,13 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
     setRecommendation(decision.recommendation || null);
     setRecommendationError("");
     setIsGeneratingRecommendation(false);
+    setComparison(decision.comparison || null);
+    setComparisonError("");
+    setIsComparing(false);
   }, [
     decision.id,
     decision.challenge,
+    decision.comparison,
     decision.recommendation,
     decision.status,
   ]);
@@ -271,6 +281,63 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
     }
   }
 
+  async function handleCompareOptions() {
+    setIsComparing(true);
+    setComparisonError("");
+
+    try {
+      const response = await fetch(
+        "http://localhost:3000/api/gemini/compare",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            title: decision.title,
+            description: decision.description,
+            options: decision.options,
+            analysis: decision.analysis,
+            clarification: decision.clarification,
+          }),
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || "Failed to compare options.");
+      }
+
+      const saveResponse = await fetch(
+        `http://localhost:3000/api/decisions/${decision.id}/comparison`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            comparison: data.comparison,
+          }),
+        },
+      );
+
+      const savedData = await saveResponse.json();
+
+      if (!saveResponse.ok || !savedData.success) {
+        throw new Error(savedData.error || "Failed to save comparison.");
+      }
+
+      setComparison(savedData.decision.comparison);
+      onDecisionUpdate?.(savedData.decision);
+    } catch (error) {
+      console.error("Comparison failed:", error);
+      setComparisonError(error.message);
+    } finally {
+      setIsComparing(false);
+    }
+  }
+
   async function handleStatusChange() {
     const newStatus = status === "completed" ? "in_progress" : "completed";
 
@@ -352,10 +419,13 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
       <nav className="analysis-tabs" aria-label="Decision sections">
         {[
           ["summary", "Summary"],
+          ["compare", "Compare"],
           ["recommendation", "Recommendation"],
           ["challenge", "Challenge"],
           ["simulator", "Simulator"],
-        ].map(([id, label]) => (
+        ]
+          .filter(([id]) => !analysisStale || id === "simulator")
+          .map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -365,10 +435,24 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
           >
             {label}
           </button>
-        ))}
+          ))}
       </nav>
 
-      {activeTab === "summary" && (
+      {analysisStale && activeTab !== "simulator" && (
+        <section className="analysis-stale-notice" role="status">
+          <span className="section-kicker">ANALYSIS NEEDS REFRESHING</span>
+          <h2>Your decision has changed.</h2>
+          <p>
+            Previous AI analysis, clarification answers, comparisons,
+            recommendations and challenges were cleared because they were
+            based on the earlier decision details. To analyze the updated
+            details, create a new decision. Your What If Simulator data is
+            still available.
+          </p>
+        </section>
+      )}
+
+      {!analysisStale && activeTab === "summary" && (
         <>
           {/* Original context and clarification answers */}
           <details className="context-details">
@@ -494,7 +578,7 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
         </>
       )}
 
-      {activeTab === "recommendation" && (
+      {!analysisStale && activeTab === "recommendation" && (
         <section className="recommendation-section">
           <span className="section-kicker">AI DECISION INTELLIGENCE</span>
           <h2>AI Recommendation</h2>
@@ -614,7 +698,7 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
           </div>
         </section>
       )}
-      {activeTab === "challenge" && (
+      {!analysisStale && activeTab === "challenge" && (
         <section className="challenge-section">
           <span className="section-kicker">CHALLENGE YOUR THINKING</span>
           <h2>What if you're missing something?</h2>
@@ -711,7 +795,124 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
         </section>
       )}
 
-      {activeTab === "simulator" && <Simulator decision={decision} />}
+      {!analysisStale && activeTab === "compare" && (
+        <section className="comparison-section">
+          <span className="section-kicker">SIDE-BY-SIDE ANALYSIS</span>
+          <h2>Compare your options.</h2>
+          <p className="comparison-intro">
+            Explore the strengths, disadvantages and uncertainties of each
+            available option before making your decision.
+          </p>
+
+          {(!decision.options || decision.options.length < 2) && (
+            <p className="comparison-empty">
+              At least two options are required. Edit your decision to add them.
+            </p>
+          )}
+
+          {decision.options?.length >= 2 && !comparison && (
+            <div className="comparison-generate">
+              <p>
+                DECISION will evaluate each option using the same criteria.
+                Unknown information will be clearly identified.
+              </p>
+
+              <button
+                className="comparison-button"
+                type="button"
+                onClick={handleCompareOptions}
+                disabled={isComparing}
+              >
+                {isComparing
+                  ? "Comparing your options..."
+                  : "Compare Options →"}
+              </button>
+            </div>
+          )}
+
+          {comparisonError && (
+            <p className="comparison-error">{comparisonError}</p>
+          )}
+
+          {isComparing && (
+            <p className="comparison-loading" role="status">
+              Evaluating advantages, disadvantages, risks and long-term
+              impact...
+            </p>
+          )}
+
+          {comparison && (
+            <>
+              <div className="comparison-table-wrapper">
+                <table className="comparison-table">
+                  <thead>
+                    <tr>
+                      <th>CRITERIA</th>
+                      {comparison.options.map((option, index) => (
+                        <th key={index}>{option.name}</th>
+                      ))}
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {[
+                      ["Advantages", "advantages"],
+                      ["Disadvantages", "disadvantages"],
+                      ["Risks", "risks"],
+                      ["Long-term impact", "longTermImpact"],
+                      ["Unknowns", "unknowns"],
+                    ].map(([label, key]) => (
+                      <tr key={key}>
+                        <th>{label}</th>
+                        {comparison.options.map((option, index) => (
+                          <td key={index}>
+                            {option[key]?.length > 0 ? (
+                              <ul>
+                                {option[key].map((item, itemIndex) => (
+                                  <li key={itemIndex}>{item}</li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <span className="comparison-unknown">
+                                Unknown
+                              </span>
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {comparison.overallNotes?.length > 0 && (
+                <section className="comparison-notes">
+                  <span className="section-kicker">FINAL OBSERVATIONS</span>
+                  <h3>What stands out</h3>
+                  <ul>
+                    {comparison.overallNotes.map((note, index) => (
+                      <li key={index}>{note}</li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              <button
+                className="comparison-button secondary"
+                type="button"
+                onClick={handleCompareOptions}
+                disabled={isComparing}
+              >
+                {isComparing ? "Comparing..." : "Regenerate Comparison ↻"}
+              </button>
+            </>
+          )}
+        </section>
+      )}
+
+      {activeTab === "simulator" && (
+        <Simulator decision={decision} onDecisionUpdate={onDecisionUpdate} />
+      )}
       <audio
         ref={audioRef}
         src={audioUrl || undefined}
