@@ -4,6 +4,7 @@ import Simulator from "./Simulator.jsx";
 
 export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
   const { analysis } = decision;
+  const analysisStale = Boolean(decision.analysis_stale);
   const [activeTab, setActiveTab] = useState("summary");
 
   const [status, setStatus] = useState(decision.status || "in_progress");
@@ -422,7 +423,9 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
           ["recommendation", "Recommendation"],
           ["challenge", "Challenge"],
           ["simulator", "Simulator"],
-        ].map(([id, label]) => (
+        ]
+          .filter(([id]) => !analysisStale || id === "simulator")
+          .map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -432,10 +435,24 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
           >
             {label}
           </button>
-        ))}
+          ))}
       </nav>
 
-      {activeTab === "summary" && (
+      {analysisStale && activeTab !== "simulator" && (
+        <section className="analysis-stale-notice" role="status">
+          <span className="section-kicker">ANALYSIS NEEDS REFRESHING</span>
+          <h2>Your decision has changed.</h2>
+          <p>
+            Previous AI analysis, clarification answers, comparisons,
+            recommendations and challenges were cleared because they were
+            based on the earlier decision details. To analyze the updated
+            details, create a new decision. Your What If Simulator data is
+            still available.
+          </p>
+        </section>
+      )}
+
+      {!analysisStale && activeTab === "summary" && (
         <>
           {/* Original context and clarification answers */}
           <details className="context-details">
@@ -561,7 +578,7 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
         </>
       )}
 
-      {activeTab === "recommendation" && (
+      {!analysisStale && activeTab === "recommendation" && (
         <section className="recommendation-section">
           <span className="section-kicker">AI DECISION INTELLIGENCE</span>
           <h2>AI Recommendation</h2>
@@ -681,7 +698,7 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
           </div>
         </section>
       )}
-      {activeTab === "challenge" && (
+      {!analysisStale && activeTab === "challenge" && (
         <section className="challenge-section">
           <span className="section-kicker">CHALLENGE YOUR THINKING</span>
           <h2>What if you're missing something?</h2>
@@ -778,7 +795,7 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
         </section>
       )}
 
-      {activeTab === "compare" && (
+      {!analysisStale && activeTab === "compare" && (
         <section className="comparison-section">
           <span className="section-kicker">SIDE-BY-SIDE ANALYSIS</span>
           <h2>Compare your options.</h2>
@@ -893,7 +910,9 @@ export default function AnalysisView({ decision, onBack, onDecisionUpdate }) {
         </section>
       )}
 
-      {activeTab === "simulator" && <Simulator decision={decision} />}
+      {activeTab === "simulator" && (
+        <Simulator decision={decision} onDecisionUpdate={onDecisionUpdate} />
+      )}
       <audio
         ref={audioRef}
         src={audioUrl || undefined}

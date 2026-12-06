@@ -90,6 +90,24 @@
   color: var(--text-muted, #888);
 }
 
+.analysis-stale-notice {
+  padding: 28px;
+  border: 1px solid var(--accent-color, #8b9d7a);
+  border-radius: 12px;
+  background: var(--surface-color, #151515);
+}
+
+.analysis-stale-notice h2 {
+  margin: 12px 0;
+  font-size: 21px;
+}
+
+.analysis-stale-notice p {
+  max-width: 760px;
+  line-height: 1.7;
+  color: var(--text-muted, #b0b0b0);
+}
+
 @media (max-width: 700px) {
   .analysis-page {
     padding: 24px 20px;

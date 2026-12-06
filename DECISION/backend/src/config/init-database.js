@@ -7,12 +7,18 @@ export async function initializeDatabase() {
       title VARCHAR(255) NOT NULL,
       description TEXT DEFAULT '',
       analysis JSONB NOT NULL,
+      analysis_stale BOOLEAN NOT NULL DEFAULT FALSE,
       status VARCHAR(50) DEFAULT 'in_progress',
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
   `);
 
   console.log("Decisions table is ready!");
+
+  await pool.query(`
+    ALTER TABLE decisions
+    ADD COLUMN IF NOT EXISTS analysis_stale BOOLEAN NOT NULL DEFAULT FALSE;
+  `);
 
   await pool.query(`
     ALTER TABLE decisions

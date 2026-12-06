@@ -390,13 +390,15 @@ Do not invent answers or make assumptions about missing details.`;
       : 0;
 
   const recommendationCount = decisions.filter(
-    (item) => item.recommendation,
+    (item) => !item.analysis_stale && item.recommendation,
   ).length;
 
   // Count recurring factors
   const factorCounts = new Map();
 
   decisions.forEach((decision) => {
+    if (decision.analysis_stale) return;
+
     const factors = decision.analysis?.factors || [];
 
     factors.forEach((factor) => {
@@ -421,6 +423,8 @@ Do not invent answers or make assumptions about missing details.`;
   const riskCounts = new Map();
 
   decisions.forEach((decision) => {
+    if (decision.analysis_stale) return;
+
     const risks = decision.analysis?.risks || [];
 
     risks.forEach((risk) => {

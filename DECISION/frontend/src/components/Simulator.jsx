@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { calculateSimulation } from "../utils/simulator-engine.js";
 import "./Simulator.css";
 
-export default function Simulator({ decision }) {
+export default function Simulator({ decision, onDecisionUpdate }) {
   const [variables, setVariables] = useState(
     decision.simulator?.variables || [],
   );
@@ -120,6 +120,7 @@ export default function Simulator({ decision }) {
       }
 
       setVariables(data.simulator.variables);
+      onDecisionUpdate?.({ ...decision, simulator: data.simulator });
       setSaveMessage("Scenario saved successfully.");
     } catch (saveError) {
       console.error("Simulator save failed:", saveError);

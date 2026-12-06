@@ -19,6 +19,7 @@ router.get("/", async (_request, response) => {
         simulator,
         recommendation,
         analysis,
+        analysis_stale,
         status,
         created_at AS "createdAt"
       FROM decisions
@@ -80,6 +81,7 @@ router.post("/", async (request, response) => {
           challenge,
           simulator,
           analysis,
+          analysis_stale,
           status,
           created_at AS "createdAt"
       `,
@@ -150,12 +152,26 @@ router.put("/:id", async (request, response) => {
       });
     }
 
+    const normalizedTitle = title.trim();
+    const normalizedDescription = description?.trim() || "";
+    const serializedOptions = options ? JSON.stringify(options) : null;
+    const contextChanged = `
+      title IS DISTINCT FROM $1
+      OR description IS DISTINCT FROM $2
+      OR options IS DISTINCT FROM $3::jsonb
+    `;
+
     const result = await pool.query(
       `
         UPDATE decisions
         SET title = $1,
             description = $2,
-            options = $3
+            options = $3::jsonb,
+            analysis_stale = analysis_stale OR (${contextChanged}),
+            clarification = CASE WHEN (${contextChanged}) THEN NULL ELSE clarification END,
+            comparison = CASE WHEN (${contextChanged}) THEN NULL ELSE comparison END,
+            recommendation = CASE WHEN (${contextChanged}) THEN NULL ELSE recommendation END,
+            challenge = CASE WHEN (${contextChanged}) THEN NULL ELSE challenge END
         WHERE id = $4
         RETURNING
           id,
@@ -166,11 +182,13 @@ router.put("/:id", async (request, response) => {
           clarification,
           challenge,
           simulator,
+          recommendation,
           analysis,
+          analysis_stale,
           status,
           created_at AS "createdAt"
       `,
-      [title.trim(), description?.trim() || "", options ? JSON.stringify(options) : null, request.params.id],
+      [normalizedTitle, normalizedDescription, serializedOptions, request.params.id],
     );
 
     if (result.rowCount === 0) {
@@ -320,6 +338,7 @@ router.put("/:id/status", async (request, response) => {
           challenge,
           simulator,
           analysis,
+          analysis_stale,
           status,
           created_at AS "createdAt"
       `,
@@ -377,6 +396,7 @@ router.put("/:id/recommendation", async (request, response) => {
           simulator,
           recommendation,
           analysis,
+          analysis_stale,
           status,
           created_at AS "createdAt"
       `,
@@ -437,6 +457,7 @@ router.put("/:id/comparison", async (request, response) => {
           simulator,
           recommendation,
           analysis,
+          analysis_stale,
           status,
           created_at AS "createdAt"
       `,
