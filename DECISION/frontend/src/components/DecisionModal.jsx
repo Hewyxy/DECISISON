@@ -1,5 +1,6 @@
 
 import "./DecisionModal.css";
+import { useEffect, useRef, useState } from "react";
 
 export default function DecisionModal({
   title,
@@ -14,6 +15,76 @@ export default function DecisionModal({
   isAnalyzing,
   error,
 }) {
+  const recognitionRef = useRef(null);
+  const [isListening, setIsListening] = useState(false);
+  const [voiceError, setVoiceError] = useState("");
+  const SpeechRecognition =
+    typeof window !== "undefined" &&
+    (window.SpeechRecognition || window.webkitSpeechRecognition);
+
+  function stopRecognition() {
+    recognitionRef.current?.stop();
+    recognitionRef.current = null;
+    setIsListening(false);
+  }
+
+  function closeModal() {
+    stopRecognition();
+    onClose();
+  }
+
+  useEffect(() => () => recognitionRef.current?.abort(), []);
+
+  function toggleRecognition() {
+    if (isListening) {
+      stopRecognition();
+      return;
+    }
+    if (!SpeechRecognition) {
+      setVoiceError("Speech recognition is not supported in this browser.");
+      return;
+    }
+
+    setVoiceError("");
+    const recognition = new SpeechRecognition();
+    recognition.lang = "en-US";
+    recognition.continuous = true;
+    recognition.interimResults = false;
+    recognition.onresult = (event) => {
+      const spokenText = Array.from(event.results)
+        .slice(event.resultIndex)
+        .filter((result) => result.isFinal)
+        .map((result) => result[0].transcript.trim())
+        .filter(Boolean)
+        .join(" ");
+      if (spokenText) {
+        setDescription((current) => `${current}${current && !/\s$/.test(current) ? " " : ""}${spokenText}`);
+      }
+    };
+    recognition.onerror = (event) => {
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        setVoiceError("Microphone access was denied. Allow microphone access to dictate.");
+      } else if (event.error !== "no-speech" && event.error !== "aborted") {
+        setVoiceError("Speech recognition stopped. Please try again.");
+      }
+      setIsListening(false);
+      recognitionRef.current = null;
+    };
+    recognition.onend = () => {
+      setIsListening(false);
+      if (recognitionRef.current === recognition) recognitionRef.current = null;
+    };
+    recognitionRef.current = recognition;
+    try {
+      recognition.start();
+      setIsListening(true);
+    } catch {
+      recognitionRef.current = null;
+      setIsListening(false);
+      setVoiceError("Could not start speech recognition. Please try again.");
+    }
+  }
+
   function updateOption(index, value) {
     setOptions((previous) =>
       previous.map((option, i) => (i === index ? value : option)),
@@ -35,7 +106,7 @@ export default function DecisionModal({
   }
 
   return (
-    <div className="modal-overlay" onClick={isAnalyzing ? undefined : onClose}>
+    <div className="modal-overlay" onClick={isAnalyzing ? undefined : closeModal}>
       <section
         className="modal"
         role="dialog"
@@ -54,7 +125,7 @@ export default function DecisionModal({
           <button
             className="close-button"
             type="button"
-            onClick={onClose}
+            onClick={closeModal}
             aria-label="Close dialog"
             disabled={isAnalyzing}
           >
@@ -78,14 +149,30 @@ export default function DecisionModal({
           <label htmlFor="decision-description">
             A little context <span>OPTIONAL</span>
           </label>
-          <textarea
-            id="decision-description"
-            placeholder="What matters most to you? What should be considered?"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            rows={4}
-            disabled={isAnalyzing}
-          />
+          <div className="description-input-wrap">
+            <textarea
+              id="decision-description"
+              placeholder="What matters most to you? What should be considered?"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              rows={4}
+              disabled={isAnalyzing}
+            />
+            <button
+              type="button"
+              className={`voice-input-button${isListening ? " is-listening" : ""}`}
+              onClick={toggleRecognition}
+              disabled={isAnalyzing}
+              aria-label={isListening ? "Stop voice input" : "Start voice input"}
+              aria-pressed={isListening}
+              title={!SpeechRecognition ? "Speech recognition is not supported" : undefined}
+            >
+              <span aria-hidden="true">🎙</span>
+              {isListening ? "Stop" : "Speak"}
+            </button>
+          </div>
+          {isListening && <p className="voice-input-status"><span /> Listening...</p>}
+          {voiceError && <p className="voice-input-error" role="status">{voiceError}</p>}
 
           <div className="options-heading">
             <label>
@@ -152,7 +239,7 @@ export default function DecisionModal({
             <button
               type="button"
               className="cancel-button"
-              onClick={onClose}
+              onClick={closeModal}
               disabled={isAnalyzing}
             >
               Cancel

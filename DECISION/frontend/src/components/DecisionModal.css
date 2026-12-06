@@ -343,3 +343,66 @@
   color: var(--text-muted, #777971);
   font-size: 11px;
 }
+.description-input-wrap {
+  position: relative;
+}
+
+.description-input-wrap textarea {
+  padding-bottom: 48px;
+}
+
+.voice-input-button {
+  position: absolute;
+  right: 9px;
+  bottom: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid #41433e;
+  border-radius: 5px;
+  background: #1c1e1b;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.voice-input-button:hover,
+.voice-input-button.is-listening {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.voice-input-button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.voice-input-status,
+.voice-input-error {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: -13px 0 17px;
+  color: var(--accent);
+  font-size: 10px;
+}
+
+.voice-input-status > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d77b70;
+  box-shadow: 0 0 0 3px #d77b7025;
+  animation: voice-pulse 1.2s ease-in-out infinite;
+}
+
+.voice-input-error {
+  color: #d77b70;
+}
+
+@keyframes voice-pulse {
+  50% { opacity: .45; }
+}
