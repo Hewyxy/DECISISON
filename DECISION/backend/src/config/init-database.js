@@ -37,8 +37,20 @@ export async function initializeDatabase() {
   ALTER TABLE decisions
   ADD COLUMN IF NOT EXISTS recommendation JSONB;
 `);
+  await pool.query(`
+  ALTER TABLE decisions
+  ADD COLUMN IF NOT EXISTS options JSONB DEFAULT '[]'::jsonb;
+`);
+
+  console.log("Options column is ready!");
 
   console.log("Recommendation column is ready!");
 
   console.log("Clarification column is ready!");
+  await pool.query(`
+  ALTER TABLE decisions
+  ADD COLUMN IF NOT EXISTS comparison JSONB;
+`);
+
+  console.log("Comparison column is ready!");
 }

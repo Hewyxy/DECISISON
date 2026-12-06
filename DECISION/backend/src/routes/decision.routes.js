@@ -12,6 +12,8 @@ router.get("/", async (_request, response) => {
         id,
         title,
         description,
+        options,
+        comparison,
         clarification,
         challenge,
         simulator,
@@ -41,7 +43,14 @@ router.get("/", async (_request, response) => {
 // Save a new decision
 router.post("/", async (request, response) => {
   try {
-    const { id, title, description, analysis, clarification } = request.body;
+    const {
+      id,
+      title,
+      description,
+      analysis,
+      clarification,
+      options,
+    } = request.body;
 
     if (!id || !title?.trim() || !analysis) {
       return response.status(400).json({
@@ -57,13 +66,16 @@ router.post("/", async (request, response) => {
           title,
           description,
           clarification,
+          options,
           analysis
         )
-        VALUES ($1, $2, $3, $4, $5)
+        VALUES ($1, $2, $3, $4, $5, $6)
         RETURNING
           id,
           title,
           description,
+          options,
+          comparison,
           clarification,
           challenge,
           simulator,
@@ -76,6 +88,7 @@ router.post("/", async (request, response) => {
         title.trim(),
         description?.trim() || "",
         clarification ? JSON.stringify(clarification) : null,
+        options ? JSON.stringify(options) : null,
         analysis,
       ],
     );
@@ -128,7 +141,7 @@ router.delete("/:id", async (request, response) => {
 // Update an existing decision
 router.put("/:id", async (request, response) => {
   try {
-    const { title, description } = request.body;
+    const { title, description, options } = request.body;
 
     if (!title || !title.trim()) {
       return response.status(400).json({
@@ -141,12 +154,15 @@ router.put("/:id", async (request, response) => {
       `
         UPDATE decisions
         SET title = $1,
-            description = $2
-        WHERE id = $3
+            description = $2,
+            options = $3
+        WHERE id = $4
         RETURNING
           id,
           title,
           description,
+          options,
+          comparison,
           clarification,
           challenge,
           simulator,
@@ -154,7 +170,7 @@ router.put("/:id", async (request, response) => {
           status,
           created_at AS "createdAt"
       `,
-      [title.trim(), description?.trim() || "", request.params.id],
+      [title.trim(), description?.trim() || "", options ? JSON.stringify(options) : null, request.params.id],
     );
 
     if (result.rowCount === 0) {
@@ -298,6 +314,8 @@ router.put("/:id/status", async (request, response) => {
           id,
           title,
           description,
+          options,
+          comparison,
           clarification,
           challenge,
           simulator,
@@ -352,6 +370,8 @@ router.put("/:id/recommendation", async (request, response) => {
           id,
           title,
           description,
+          options,
+          comparison,
           clarification,
           challenge,
           simulator,
@@ -380,6 +400,66 @@ router.put("/:id/recommendation", async (request, response) => {
     response.status(500).json({
       success: false,
       error: "Failed to save recommendation",
+    });
+  }
+});
+
+// PUT /api/decisions/:id/comparison
+// Save AI comparison
+router.put("/:id/comparison", async (request, response) => {
+  try {
+    const { comparison } = request.body;
+
+    if (
+      !comparison ||
+      typeof comparison !== "object" ||
+      Array.isArray(comparison)
+    ) {
+      return response.status(400).json({
+        success: false,
+        error: "Valid comparison data is required.",
+      });
+    }
+
+    const result = await pool.query(
+      `
+        UPDATE decisions
+        SET comparison = $1
+        WHERE id = $2
+        RETURNING
+          id,
+          title,
+          description,
+          options,
+          comparison,
+          clarification,
+          challenge,
+          simulator,
+          recommendation,
+          analysis,
+          status,
+          created_at AS "createdAt"
+      `,
+      [JSON.stringify(comparison), request.params.id],
+    );
+
+    if (result.rowCount === 0) {
+      return response.status(404).json({
+        success: false,
+        error: "Decision not found.",
+      });
+    }
+
+    response.json({
+      success: true,
+      decision: result.rows[0],
+    });
+  } catch (error) {
+    console.error("Failed to save comparison:", error);
+
+    response.status(500).json({
+      success: false,
+      error: "Failed to save comparison.",
     });
   }
 });

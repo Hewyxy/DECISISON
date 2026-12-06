@@ -4,6 +4,7 @@ import { analyzeDecision } from "../services/decision-analyzer.service.js";
 import { challengeDecision } from "../services/decision-challenge.service.js";
 import { generateClarifyingQuestions } from "../services/decision-clarification.service.js";
 import { generateDecisionRecommendation } from "../services/decision-recomendation.service.js";
+import { compareDecisionOptions } from "../services/decision-comparison.service.js";
 
 const router = Router();
 
@@ -189,4 +190,53 @@ router.post("/recommend", async (request, response) => {
   }
 });
 
+// POST /api/gemini/compare
+router.post("/compare", async (request, response) => {
+  try {
+    const {
+      title,
+      description,
+      options,
+      analysis,
+      clarification,
+    } = request.body;
+
+    if (
+      !title ||
+      !Array.isArray(options) ||
+      options.length < 2 ||
+      options.length > 4 ||
+      options.some((option) => typeof option !== "string" || !option.trim())
+    ) {
+      return response.status(400).json({
+        success: false,
+        error: "A title and 2–4 valid options are required.",
+      });
+    }
+
+    console.log("Comparing decision options...");
+
+    const comparison = await compareDecisionOptions({
+      title,
+      description,
+      options,
+      analysis,
+      clarification,
+    });
+
+    console.log("Decision comparison completed!");
+
+    response.json({
+      success: true,
+      comparison,
+    });
+  } catch (error) {
+    console.error("Decision comparison failed:", error);
+
+    response.status(500).json({
+      success: false,
+      error: "Failed to compare decision options.",
+    });
+  }
+});
 export default router;
